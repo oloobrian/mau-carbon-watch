@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.env
+.env.*
+!.env.example
+backend/secrets/
+*.p12
+*.pem
+# Models & data (large / sensitive — do not commit)
+*.pkl
+*.joblib
+backend/app/model/xgboost_model.json
+backend/boundaries/*.geojson
+# Node
+node_modules/
+frontend/dist/
+# Built frontend copied in for single-service/Docker deploy (produced at build time)
+backend/static/
+# Misc
+.DS_Store
+.ipynb_checkpoints/

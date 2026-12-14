@@ -1,0 +1,12 @@
+{
+  "_comment": "Thresholds on monthly percentage change in carbon stock. Edit via Admin.",
+  "stable_band_pct": 2.0,
+  "moderate_loss_pct": 5.0,
+  "severe_loss_pct": 15.0,
+  "actions": {
+    "green":  "Continue protection, regular monitoring, and document positive recovery.",
+    "yellow": "Continue monitoring; inspect if repeated for two or more months.",
+    "orange": "Inspect affected area; check logging, grazing, fire, farming, or settlement pressure.",
+    "red":    "Send urgent alert; increase patrols; stop disturbance; begin restoration planning."
+  }
+}

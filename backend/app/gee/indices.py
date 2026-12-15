@@ -15,7 +15,6 @@ INDEX_ORDER = ["NDVI", "EVI", "SAVI", "NDMI", "NBR", "CIre", "RENDVI"]
 
 def add_indices(img):
     """Add the 7 vegetation-index bands to a scaled (0-1 reflectance) S2 image."""
-    import ee
     ndvi = img.normalizedDifference(["B8", "B4"]).rename("NDVI")
 
     evi = img.expression(
@@ -37,9 +36,7 @@ def add_indices(img):
         {"NIR": img.select("B8"), "REDEDGE": img.select("B5")},
     ).rename("CIre")
 
-    # Thesis-specific red-edge NDVI: (B7 - B6) / (B7 + B6). Reverse-engineered from the
-    # training data (mean ~0.098); NOT the standard NDRE nd(B8,B5). Confirm against the
-    # thesis R Markdown before trusting downstream numbers.
+    # This deployment recipe must agree with the training transform before live scoring.
     rendvi = img.normalizedDifference(["B7", "B6"]).rename("RENDVI")
 
     return img.addBands([ndvi, evi, savi, ndmi, nbr, cire, rendvi])

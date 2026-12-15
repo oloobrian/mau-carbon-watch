@@ -1,41 +1,46 @@
-const BASE = "/api";
+const REQUEST_TIMEOUT_MS = 15_000;
 
-export async function getBlocks() {
-  const r = await fetch(`${BASE}/blocks`);
-  return r.json();
+async function request(path, options) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch("/api" + path, { ...options, signal: controller.signal });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      const detail = data?.detail;
+      const message = Array.isArray(detail)
+        ? detail.map((issue) => issue.msg).filter(Boolean).join(" ")
+        : detail;
+      throw new Error(message || ("Request failed (" + response.status + ")."));
+    }
+    if (data === null) throw new Error("The monitoring server returned an unreadable response.");
+    return data;
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error("The monitoring server did not respond in time.");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-export async function startMonitor(payload) {
-  const r = await fetch(`${BASE}/monitor`, {
+export const getBlocks = () => request("/blocks");
+export const getHealth = () => request("/health");
+export const getJob = (id) => request("/jobs/" + encodeURIComponent(id));
+export const getAdminStatus = () => request("/admin/status");
+export const getThresholds = () => request("/admin/thresholds");
+
+export function startMonitor(payload) {
+  return request("/monitor", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  if (!r.ok) throw new Error((await r.json()).detail || "request failed");
-  return r.json();
 }
 
-export async function getJob(id) {
-  const r = await fetch(`${BASE}/jobs/${id}`);
-  return r.json();
-}
-
-export async function getAdminStatus() {
-  const r = await fetch(`${BASE}/admin/status`);
-  return r.json();
-}
-
-export async function getThresholds() {
-  const r = await fetch(`${BASE}/admin/thresholds`);
-  return r.json();
-}
-
-export async function saveThresholds(data, token) {
-  const r = await fetch(`${BASE}/admin/thresholds`, {
+export function saveThresholds(data, token) {
+  return request("/admin/thresholds", {
     method: "PUT",
     headers: { "Content-Type": "application/json", "X-Admin-Token": token },
     body: JSON.stringify(data),
   });
-  if (!r.ok) throw new Error((await r.json()).detail || "save failed");
-  return r.json();
 }

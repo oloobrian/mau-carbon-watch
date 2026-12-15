@@ -12,4 +12,13 @@ backend/static
 **/.env.*
 **/*.p12
 **/*.pem
+**/*.key
+**/*.pkl
+**/*.joblib
 backend/secrets
+backend/app/model/xgboost_model.json
+backend/app/model/model_meta.json
+backend/boundaries/*.geojson
+data/private
+research/local
+backend/tests

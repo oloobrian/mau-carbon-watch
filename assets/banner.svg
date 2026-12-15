@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="240" viewBox="0 0 1120 240" role="img" aria-labelledby="title desc">
+  <title id="title">Mau Carbon Watch</title>
+  <desc id="desc">Forest-green research banner with an abstract sampling grid and terrain contours.</desc>
+  <defs>
+    <linearGradient id="land" x2="1" y2="1">
+      <stop stop-color="#112921"/>
+      <stop offset="1" stop-color="#1d4235"/>
+    </linearGradient>
+    <pattern id="grid" width="34" height="34" patternUnits="userSpaceOnUse">
+      <path d="M34 0H0v34" fill="none" stroke="#8ca99d" stroke-opacity=".24"/>
+    </pattern>
+    <clipPath id="panel"><rect width="1120" height="240" rx="18"/></clipPath>
+  </defs>
+  <g clip-path="url(#panel)">
+    <rect width="1120" height="240" fill="url(#land)"/>
+    <rect x="680" width="440" height="240" fill="url(#grid)"/>
+    <g fill="none" stroke="#91b5a0" stroke-opacity=".45" stroke-width="2">
+      <path d="M638 220c82-6 64-83 155-94 68-8 90 29 139 14 45-14 37-65 102-80l86-19"/>
+      <path d="M637 240c98-11 91-67 170-79 70-10 95 36 150 15 45-17 48-65 114-76l49-12"/>
+      <path d="M797 240c47-40 93 1 170-13 58-10 71-65 153-76"/>
+      <path d="M759 54c72-22 124-5 176-21 32-10 39-23 54-33"/>
+    </g>
+    <g fill="#b5d9c0">
+      <circle cx="793" cy="126" r="4"/><circle cx="932" cy="140" r="4"/><circle cx="1034" cy="60" r="4"/>
+    </g>
+    <path d="M58 56h58" stroke="#a8cdb5" stroke-width="3"/>
+    <text x="58" y="116" fill="#f5f8f5" font-family="system-ui, sans-serif" font-size="51" font-weight="700">Mau Carbon Watch</text>
+    <text x="60" y="159" fill="#d1e3d8" font-family="system-ui, sans-serif" font-size="22">Forest carbon monitoring research software</text>
+    <text x="60" y="190" fill="#b5cbbf" font-family="system-ui, sans-serif" font-size="15">Mau Forest Complex, Kenya</text>
+  </g>
+</svg>

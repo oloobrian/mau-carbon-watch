@@ -1,4 +1,4 @@
-// Small Tailwind-utility UI primitives shared across pages.
+import { cloneElement, useId } from "react";
 
 export function Card({ className = "", children }) {
   return (
@@ -10,7 +10,7 @@ export function Card({ className = "", children }) {
 
 export function Spinner({ className = "" }) {
   return (
-    <svg className={`h-4 w-4 animate-spin ${className}`} viewBox="0 0 24 24" fill="none">
+    <svg aria-hidden="true" className={`h-4 w-4 animate-spin ${className}`} viewBox="0 0 24 24" fill="none">
       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.4 0 0 5.4 0 12h4z" />
     </svg>
@@ -25,22 +25,25 @@ const ALERT_TONES = {
 
 export function Alert({ tone = "info", className = "", children }) {
   return (
-    <div className={`rounded-lg border px-4 py-3 text-sm ${ALERT_TONES[tone]} ${className}`}>
+    <div role={tone === "error" ? "alert" : "status"} className={`rounded-lg border px-4 py-3 text-sm ${ALERT_TONES[tone]} ${className}`}>
       {children}
     </div>
   );
 }
 
 export function Field({ label, hint, tip, children }) {
+  const generatedId = useId();
+  const id = children.props.id || generatedId;
+  const hintId = hint ? `${id}-hint` : undefined;
   return (
-    <label className="block">
-      <span className="flex items-center text-sm font-medium text-slate-700">
-        {label}
+    <div>
+      <div className="flex items-center text-sm font-medium text-slate-700">
+        <label htmlFor={id}>{label}</label>
         {tip && <InfoHint text={tip} />}
-      </span>
-      {children}
-      {hint && <span className="mt-1 block text-xs text-slate-400">{hint}</span>}
-    </label>
+      </div>
+      {cloneElement(children, { id, "aria-describedby": hintId || children.props["aria-describedby"] })}
+      {hint && <span id={hintId} className="mt-1 block text-xs text-slate-600">{hint}</span>}
+    </div>
   );
 }
 
@@ -61,6 +64,7 @@ export function Textarea({ className = "", ...props }) {
 
 // Floating explanation shown on hover / keyboard focus. `place` = "top" | "bottom".
 export function Tooltip({ text, place = "top", children }) {
+  const id = useId();
   const pos =
     place === "bottom"
       ? "top-full mt-2"
@@ -71,8 +75,9 @@ export function Tooltip({ text, place = "top", children }) {
       : "top-full border-t-slate-900 border-b-transparent";
   return (
     <span className="group relative inline-flex items-center">
-      {children}
+      {cloneElement(children, { "aria-describedby": id })}
       <span
+        id={id}
         role="tooltip"
         className={`pointer-events-none absolute left-1/2 z-50 w-60 -translate-x-1/2 rounded-lg bg-slate-900 px-3 py-2 text-xs font-normal normal-case leading-snug tracking-normal text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 ${pos}`}
       >

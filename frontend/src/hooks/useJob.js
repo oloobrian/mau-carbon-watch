@@ -1,32 +1,51 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { startMonitor, getJob } from "../api";
 
-// Submit -> poll -> result state machine. Handles GEE failures via job.error.
+const POLL_INTERVAL_MS = 800;
+const WAIT_LIMIT_MS = 5 * 60_000;
+
 export function useJob() {
   const [job, setJob] = useState(null);
   const [error, setError] = useState(null);
-  const timer = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const generation = useRef(0);
+  const active = useRef(false);
+
+  useEffect(() => () => {
+    generation.current += 1;
+    active.current = false;
+  }, []);
 
   const run = useCallback(async (payload) => {
+    if (active.current) return;
+    active.current = true;
+    const id = ++generation.current;
+    const isCurrent = () => generation.current === id;
+    setBusy(true);
     setError(null);
     setJob(null);
+    const deadline = Date.now() + WAIT_LIMIT_MS;
     try {
-      const created = await startMonitor(payload);
-      setJob(created);
-      clearInterval(timer.current);
-      timer.current = setInterval(async () => {
-        const j = await getJob(created.id);
-        setJob(j);
-        if (j.status === "done" || j.status === "error") {
-          clearInterval(timer.current);
-          if (j.status === "error") setError(j.error);
+      let next = await startMonitor(payload);
+      while (isCurrent()) {
+        setJob(next);
+        if (next.status === "done") break;
+        if (next.status === "error") throw new Error(next.error);
+        if (Date.now() >= deadline) {
+          throw new Error("Monitoring took too long to finish. Try a shorter area comparison in a new job.");
         }
-      }, 800);
-    } catch (e) {
-      setError(e.message);
+        await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+        if (isCurrent()) next = await getJob(next.id);
+      }
+    } catch (problem) {
+      if (isCurrent()) setError(problem.message);
+    } finally {
+      if (isCurrent()) {
+        active.current = false;
+        setBusy(false);
+      }
     }
   }, []);
 
-  const busy = job && (job.status === "pending" || job.status === "running");
   return { job, error, busy, run };
 }

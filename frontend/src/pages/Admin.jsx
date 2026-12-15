@@ -3,30 +3,34 @@ import { getAdminStatus, getThresholds, saveThresholds } from "../api";
 import { Card, Field, Input, Textarea, Alert, Spinner, InfoHint } from "../components/ui";
 
 const LEVELS = [
-  ["green", "Green — gain / stable"],
-  ["yellow", "Yellow — mild loss"],
+  ["green", "Green · modeled gain"],
+  ["yellow", "Yellow · stable or slight modeled loss"],
   ["orange", "Orange — notable loss"],
   ["red", "Red — severe loss"],
 ];
 
 export default function Admin() {
-  const [token, setToken] = useState(() => localStorage.getItem("admin_token") || "");
-  const [enabled, setEnabled] = useState(true);
+  const [token, setToken] = useState("");
+  const [enabled, setEnabled] = useState(false);
   const [form, setForm] = useState(null);
   const [status, setStatus] = useState({ tone: null, msg: "" });
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    getAdminStatus().then((s) => setEnabled(s.admin_enabled)).catch(() => {});
-    getThresholds().then((t) => setForm({
-      stable_band_pct: t.stable_band_pct,
-      moderate_loss_pct: t.moderate_loss_pct,
-      severe_loss_pct: t.severe_loss_pct,
-      actions: t.actions,
-    }));
+    let visible = true;
+    try { localStorage.removeItem("admin_token"); } catch { /* Storage can be blocked. */ }
+    Promise.all([getAdminStatus(), getThresholds()]).then(([admin, thresholds]) => {
+      if (!visible) return;
+      setEnabled(admin.admin_enabled);
+      setForm(thresholds);
+    }).catch((error) => {
+      if (visible) setStatus({ tone: "error", msg: error.message });
+    });
+    return () => { visible = false; };
   }, []);
 
-  if (!form) return <div className="flex justify-center py-16"><Spinner className="h-6 w-6 text-green-700" /></div>;
+  if (!form && status.msg) return <Alert tone="error">{status.msg}</Alert>;
+  if (!form) return <div className="flex justify-center py-16" role="status"><Spinner className="h-6 w-6 text-green-700" /><span className="sr-only">Loading thresholds</span></div>;
 
   const num = (k) => (e) => setForm({ ...form, [k]: e.target.value === "" ? "" : Number(e.target.value) });
   const act = (lvl) => (e) => setForm({ ...form, actions: { ...form.actions, [lvl]: e.target.value } });
@@ -35,7 +39,6 @@ export default function Admin() {
     e.preventDefault();
     setSaving(true); setStatus({ tone: null, msg: "" });
     try {
-      localStorage.setItem("admin_token", token);
       await saveThresholds(form, token);
       setStatus({ tone: "success", msg: "Thresholds saved. New predictions will use them immediately." });
     } catch (err) {
@@ -50,7 +53,7 @@ export default function Admin() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">Admin — warning thresholds</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Percentage-change thresholds that map a monthly carbon change to a warning level and action.
+          Illustrative thresholds for triaging changes in modeled carbon density.
         </p>
       </div>
 
@@ -71,7 +74,7 @@ export default function Admin() {
               <Input type="number" step="0.1" min="0" value={form.severe_loss_pct} onChange={num("severe_loss_pct")} />
             </Field>
           </div>
-          <p className="text-xs text-slate-400">Must satisfy: stable &lt; moderate &lt; severe.</p>
+          <p className="text-xs text-slate-600">Set the stable threshold below moderate, and moderate below severe.</p>
 
           <div className="space-y-3">
             <div className="flex items-center text-sm font-medium text-slate-700">
@@ -80,12 +83,12 @@ export default function Admin() {
             </div>
             {LEVELS.map(([lvl, label]) => (
               <Field key={lvl} label={label}>
-                <Textarea rows={2} value={form.actions[lvl] || ""} onChange={act(lvl)} />
+                <Textarea rows={2} maxLength={400} value={form.actions[lvl] || ""} onChange={act(lvl)} />
               </Field>
             ))}
           </div>
 
-          <Field label="Admin token" tip="The ADMIN_TOKEN configured on the server. Stored in this browser for convenience.">
+          <Field label="Admin token" tip="Enter the token configured on the server.">
             <Input type="password" value={token} placeholder="Required to save"
               onChange={(e) => setToken(e.target.value)} autoComplete="off" />
           </Field>
@@ -93,16 +96,15 @@ export default function Admin() {
           {status.tone && <Alert tone={status.tone === "success" ? "info" : "error"}>{status.msg}</Alert>}
 
           <div className="flex items-center gap-3">
-            <button type="submit" disabled={saving || !token}
+            <button type="submit" disabled={saving || !enabled || !token}
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-green-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-green-800 focus:outline-none focus:ring-2 focus:ring-green-600 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60">
               {saving && <Spinner />}
               {saving ? "Saving…" : "Save thresholds"}
             </button>
           </div>
 
-          <p className="text-xs text-slate-400">
-            Note: on the hosted (Hugging Face) demo the filesystem is ephemeral — saved edits
-            apply immediately but revert to the repo defaults when the Space restarts.
+          <p className="text-xs text-slate-600">
+            New comparisons use saved thresholds. Container deployments need a persistent config volume to retain edits.
           </p>
         </form>
       </Card>

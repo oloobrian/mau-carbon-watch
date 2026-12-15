@@ -1,63 +1,72 @@
-"""The monitoring pipeline, run in the background per job."""
-from app.schemas import MonitorRequest, MonitorResult, JobStatus, AreaType
-from app.jobs import store
+"""Run a synthetic or live monitoring comparison in a background job."""
+
+import logging
+
+from app.errors import MonitoringError
 from app.gee.auth import init_ee
-from app.gee.boundaries import to_ee_geometry, bounds_latlng
-from app.model.predict import predict_carbon, is_demo
-from app.model.carbon import classify, build_message
+from app.gee.boundaries import load_boundary
+from app.jobs import store
+from app.model.carbon import build_message, classify
+from app.model.predict import compare, demo_carbon, is_demo, load_model
+from app.schemas import AreaType, JobStatus, MonitorRequest, MonitorResult
 
-
-def _area_label(req: MonitorRequest) -> str:
-    return "Entire Mau Forest Complex" if req.area_type == AreaType.entire_mau else req.block
+_logger = logging.getLogger(__name__)
 
 
 def run(job_id: str, req: MonitorRequest) -> None:
+    store.update(job_id, status=JobStatus.running, stage="preparing comparison")
     try:
-        label = _area_label(req)
         demo = is_demo()
+        label = req.block if req.area_type == AreaType.block else "Entire Mau Forest Complex"
+        previous, current = req.previous_month, req.current_month
+        bounds = coverage = tile_url = None
+        if demo:
+            before, after = demo_carbon(label, previous), demo_carbon(label, current)
+            change = classify(before, after)
+        else:
+            load_model()
+            authorized = load_boundary(req.area_type.value, req.block)
+            if authorized is None:
+                raise MonitoringError("An approved GeoJSON boundary is required for the selected area.")
+            geometry, bounds = authorized
+            if not init_ee():
+                raise MonitoringError("Earth Engine is unavailable. Check the live-mode configuration.")
+            import ee
 
-        boundary = None
-        if not demo:
-            init_ee()
-            boundary = to_ee_geometry(req.area_type.value, req.block)
-            if boundary is None:
-                raise ValueError(
-                    f"Missing boundary GeoJSON for '{label}'. Add it to backend/boundaries/."
-                )
+            boundary = ee.Geometry(geometry)
+            store.update(job_id, stage="comparing paired Sentinel-2 pixels")
+            comparison = compare(boundary, previous, current)
+            before, after, coverage = comparison.previous, comparison.current, comparison.coverage
+            change = classify(before, after)
+            store.update(job_id, stage="preparing approximate change map")
+            try:
+                from app.gee.raster import carbon_change_tile_url
 
-        store.update(job_id, status=JobStatus.running, stage="fetching Sentinel-2 (previous month)")
-        prev = predict_carbon(label, boundary, str(req.previous_month.start), str(req.previous_month.end))
-
-        store.update(job_id, stage="fetching Sentinel-2 (current month)")
-        curr = predict_carbon(label, boundary, str(req.current_month.start), str(req.current_month.end))
-
-        store.update(job_id, stage="running carbon model & comparison")
-        c = classify(prev, curr)
-
-        tile_url = None
-        if not demo:
-            store.update(job_id, stage="rendering carbon-change map")
-            from app.gee.raster import carbon_change_tile_url
-            tile_url = carbon_change_tile_url(
-                boundary,
-                str(req.previous_month.start), str(req.previous_month.end),
-                str(req.current_month.start), str(req.current_month.end),
-            )
-
+                tile_url = carbon_change_tile_url(boundary, comparison)
+            except Exception as exc:
+                _logger.warning("Surrogate map unavailable for job %s (%s)", job_id, type(exc).__name__)
         result = MonitorResult(
             area_label=label,
-            previous_carbon=prev,
-            current_carbon=curr,
-            carbon_change=c["carbon_change"],
-            percentage_change=c["percentage_change"],
-            status=c["status"],
-            warning=c["warning"],
-            recommended_action=c["recommended_action"],
-            message=build_message(label, c),
-            map_tile_url=tile_url,  # NDVI-change proxy raster (ee getMapId); None in DEMO
-            bounds=bounds_latlng(req.area_type.value, req.block),  # for map fit-zoom
+            previous_carbon=round(before, 2),
+            current_carbon=round(after, 2),
+            message=build_message(label, change),
+            map_tile_url=tile_url,
+            map_method="random_forest_surrogate" if tile_url else None,
+            bounds=bounds,
             demo=demo,
+            previous_period=previous,
+            current_period=current,
+            coverage=coverage,
+            **change,
         )
         store.update(job_id, status=JobStatus.done, stage="done", result=result)
-    except Exception as exc:  # noqa: BLE001
+    except MonitoringError as exc:
         store.update(job_id, status=JobStatus.error, stage="error", error=str(exc))
+    except Exception as exc:
+        _logger.error("Monitoring job %s failed (%s)", job_id, type(exc).__name__)
+        store.update(
+            job_id,
+            status=JobStatus.error,
+            stage="error",
+            error="The monitoring job could not complete. Check service availability or try again.",
+        )

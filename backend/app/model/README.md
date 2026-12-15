@@ -1,8 +1,7 @@
-# Model
+# Live model integration
 
-Place your trained XGBoost booster here as `xgboost_model.json` in XGBoost's JSON format.
-If you use a different filename, set `model_file` in `model_meta.json`.
+The public app runs a synthetic comparison by default. Live predictions require an authorized XGBoost JSON artifact and a reviewed [model contract](../../../docs/feature-contract.md).
 
-Set `feature_order`, `carbon_factors`, and `pixel_area_ha` in `model_meta.json` to match
-your training pipeline. The inference code expects an above-ground biomass prediction in
-tonnes per pixel. Without a local model, the API falls back to synthetic demo results.
+Set `MODEL_META_PATH` to the approved metadata file. Set `MODEL_PATH` if the booster lives outside that metadata directory. The loader verifies the exact seven feature names and order against the artifact. Configure and validate the declared model version, target, scaling, red-edge inputs, pixel area, and conversion factors. The [example contract](../../config/model_contract.example.json) deliberately leaves training parity unverified.
+
+Live mode reports an error when model setup or parity is incomplete. Keep local artifacts and training evidence in authorized storage.

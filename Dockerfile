@@ -13,7 +13,8 @@ RUN pnpm build
 # ---- Stage 2: Python backend runtime ----
 FROM python:3.11-slim
 ENV PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    DEMO_MODE=true
 
 # Native libraries WeasyPrint needs for PDF report export (Pango/Cairo/GDK-Pixbuf).
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -29,8 +30,11 @@ RUN pip install -r backend/requirements.txt
 COPY backend/ ./backend/
 # Built frontend is served by FastAPI from backend/static (see app/main.py).
 COPY --from=frontend /app/frontend/dist ./backend/static
+RUN chown -R 10001:10001 /app/backend/config
+USER 10001:10001
 
 WORKDIR /app/backend
 # Hugging Face Spaces expects the app on port 7860.
 EXPOSE 7860
+HEALTHCHECK --interval=30s --timeout=5s CMD ["python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:7860/api/health', timeout=3).close()"]
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "7860"]

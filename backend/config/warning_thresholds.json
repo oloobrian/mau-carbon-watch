@@ -1,12 +1,12 @@
 {
-  "_comment": "Thresholds on monthly percentage change in carbon stock. Edit via Admin.",
+  "_comment": "Illustrative triage thresholds on percentage change in modeled carbon density.",
   "stable_band_pct": 2.0,
   "moderate_loss_pct": 5.0,
   "severe_loss_pct": 15.0,
   "actions": {
-    "green":  "Continue protection, regular monitoring, and document positive recovery.",
-    "yellow": "Continue monitoring; inspect if repeated for two or more months.",
-    "orange": "Inspect affected area; check logging, grazing, fire, farming, or settlement pressure.",
-    "red":    "Send urgent alert; increase patrols; stop disturbance; begin restoration planning."
+    "green": "Continue monitoring and check that the signal persists in later comparisons.",
+    "yellow": "Continue monitoring and review imagery quality if the signal repeats.",
+    "orange": "Review imagery and prioritize the affected area for field verification.",
+    "red": "Prioritize field verification and review imagery quality before taking action."
   }
 }

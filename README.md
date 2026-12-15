@@ -1,50 +1,45 @@
----
-title: Mau Carbon Watch
-emoji: 🌲
-colorFrom: green
-colorTo: blue
-sdk: docker
-app_port: 7860
-pinned: false
-license: mit
----
+![Mau Carbon Watch banner](assets/banner.svg)
 
 # Mau Carbon Watch
 
-Research prototype that compares above-ground carbon estimates across two periods in the
-Mau Forest Complex. The demo illustrates the workflow with synthetic estimates. Live mode
-uses monthly Sentinel-2 imagery and a separately supplied XGBoost model.
+Mau Carbon Watch is a research software prototype for comparing modeled forest carbon density across two observation periods in Kenya's Mau Forest Complex. The public demo uses deterministic synthetic data to show the monitoring, warning, and reporting workflow.
 
-## Layout
+Choose the whole complex or one of six application regions. The app reports density in tonnes of carbon per hectare, with indicative warnings and suggestions for imagery review or field verification.
+
+![Actual dashboard from the synthetic demo](assets/synthetic-dashboard.png)
+
+## What the app supports
+
+- Area selection, inclusive date ranges, monitoring status, and results.
+- Density comparisons, relative change, warning levels, and Excel and PDF reports.
+- Leaflet basemaps and an approximate Random Forest change overlay when an authorized live run can produce it.
+- Token-gated threshold configuration.
+
+```mermaid
+flowchart LR
+  R["Region and two periods"] --> J["Monitoring job"]
+  J --> D["Synthetic comparison"]
+  J --> S["Authorized Sentinel-2 workflow"]
+  S --> X["XGBoost on paired usable pixels"]
+  X --> M["Approximate Random Forest overlay"]
+  D --> O["Dashboard and reports"]
+  X --> O
 ```
-backend/          FastAPI + Earth Engine + model inference (async job API)
-  app/gee/        auth, monthly composites, vegetation indices (source of truth)
-  app/model/      model loader + predict, carbon change & warning engine
-  app/jobs/       in-process async job store + worker
-  app/api/        routes
-  app/reports/    PDF + Excel export
-  config/         warning_thresholds.json
-  boundaries/     block + complex GeoJSON (add your own — see README there)
-frontend/         React + Vite + Tailwind (Prediction, Dashboard, Map, Report)
-```
 
-## Run the demo locally
+See the [monitoring methodology](docs/monitoring.md) and [feature contract](docs/feature-contract.md) for formulas, assumptions, spatial coverage, and interpretation limits.
 
-The default demo uses synthetic carbon values. You can try it without an Earth Engine account, a trained model, or local boundary files.
+## Run the demo
 
-Start the backend from the repository root. In PowerShell, use the virtual environment's Python directly.
+Use Python 3.11 and Node.js 22. Start the API in a PowerShell terminal from the repository root:
 
 ```powershell
 cd backend
-python -m venv .venv
+py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-$env:DEMO_MODE = 'true'
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
-On macOS or Linux, use `.venv/bin/python` and set `DEMO_MODE=true` in the backend process environment. The API docs are at <http://localhost:8000/docs>. The [health endpoint](http://localhost:8000/api/health) reports whether demo mode is active.
-
-From the repository root in a second terminal, start the frontend with Node.js 22 and the version of pnpm pinned in `frontend/package.json`.
+In a second terminal at the repository root:
 
 ```sh
 cd frontend
@@ -52,31 +47,23 @@ corepack pnpm install --frozen-lockfile
 corepack pnpm dev
 ```
 
-Open <http://localhost:5173>, choose a forest area and two date ranges, then submit a monitoring job to view the synthetic result.
+Open <http://localhost:5173>. The API reference is at <http://localhost:8000/docs>. On macOS or Linux, use `python3.11` and `.venv/bin/python`. See [deployment](docs/deployment.md) for configuration, containers, and native PDF dependencies.
 
-## Use Earth Engine and a trained model
+## Repository map
 
-The public demo uses synthetic results. Supply a model and boundary data you have permission to use before running live predictions.
+| Path | Purpose |
+| --- | --- |
+| `backend/app/` | FastAPI endpoints, bounded monitoring jobs, Earth Engine processing, XGBoost integration, and export generation |
+| `frontend/` | React, JavaScript, Vite, Tailwind CSS, and Leaflet |
+| `backend/tests/`, `.github/workflows/` | Synthetic and mocked backend checks and frontend build verification |
+| `docs/`, `data/` | Software documentation, feature contract, and a synthetic data schema |
 
-- Copy `.env.example` to `backend/.env`. Set `DEMO_MODE=false` and configure your Earth Engine project and service account locally.
-- Add an XGBoost model and its metadata as described in [Model setup](backend/app/model/README.md).
-- Add licensed GeoJSONs as described in [Boundary setup](backend/boundaries/README.md).
-- Restart the backend from a fresh shell. Compare a known result against your training pipeline before using live estimates.
+### Tests
 
-The API falls back to synthetic results if the Earth Engine configuration or model is missing. Check `demo_mode` at `/api/health` before interpreting the results.
+Run `python -m pip install -r requirements-dev.txt` and `python -m pytest -q` from `backend/`. Run `corepack pnpm build` from `frontend/`.
 
-## Deploy to Hugging Face Spaces (free, single service)
+## Interpretation and licensing
 
-The `Dockerfile` builds the frontend and serves it from FastAPI on port 7860, so the
-whole app runs as one container. It boots in DEMO mode (no GEE creds needed).
+The software supports exploratory monitoring. Confirm comparison quality and corroborate potential declines before using them in operational decisions. A change between modeled density estimates does not establish a sequestration rate or a verified emissions outcome. The overlay is a display approximation.
 
-1. Create a **Docker** Space at <https://huggingface.co/new-space> (SDK: Docker, hardware:
-   free CPU basic). Note its git URL, e.g. `https://huggingface.co/spaces/<user>/mau-carbon-watch`.
-2. Push this repo to the Space:
-   ```bash
-   git remote add space https://huggingface.co/spaces/<user>/mau-carbon-watch
-   git push space main
-   ```
-3. The Space builds the image and goes live at `https://<user>-mau-carbon-watch.hf.space`.
-
-The YAML block at the top of this file is the Space config (SDK + port) that HF reads.
+Live inference requires separately authorized geometries, credentials, model artifacts, and confirmed training parity. The [MIT license](LICENSE) applies to the software. Input data and supplied models retain their own licensing and access terms.

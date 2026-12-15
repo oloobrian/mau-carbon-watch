@@ -18,9 +18,9 @@ function FitBounds({ bounds }) {
 }
 
 const LEGEND = [
-  { c: "bg-green-500", label: "Gain", tip: "Modelled carbon density rose here (t C/ha, current > previous)." },
-  { c: "bg-yellow-400", label: "Stable", tip: "Little modelled carbon change between the two months." },
-  { c: "bg-red-500", label: "Loss", tip: "Modelled carbon density fell here — a loss hotspot to inspect." },
+  { c: "bg-green-500", label: "Positive change", tip: "The surrogate estimates higher carbon density." },
+  { c: "bg-yellow-400", label: "Near zero", tip: "The surrogate estimates little change between periods." },
+  { c: "bg-red-500", label: "Negative change", tip: "Review potential declines alongside imagery and field evidence." },
 ];
 
 export default function MapPage() {
@@ -30,12 +30,16 @@ export default function MapPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">Carbon gain / loss map</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Per-pixel <strong>modelled carbon change</strong> (t C/ha, current − previous). The
-          XGBoost model is distilled into an Earth Engine model so it runs per pixel. Switch
-          between Streets and Satellite with the layers control (top-right).
-          {!result?.map_tile_url && " Run a prediction to load the layer (real mode only)."}
+          The live layer uses a Random Forest surrogate trained on XGBoost predictions.
+          It shows approximate density change across the shared imagery footprint.
         </p>
       </div>
+
+      {!result?.map_tile_url && (
+        <p className="text-sm text-slate-600">
+          {result?.demo ? "The synthetic demo shows only the basemap." : "The modeled overlay is unavailable for this view."}
+        </p>
+      )}
 
       <Card className="overflow-hidden">
         <MapContainer center={MAU_CENTER} zoom={9} style={{ height: 500 }}>
@@ -52,7 +56,7 @@ export default function MapPage() {
               />
             </BaseLayer>
             {result?.map_tile_url && (
-              <Overlay checked name="Carbon change (NDVI)">
+              <Overlay checked name="Density change (Random Forest surrogate)">
                 <TileLayer url={result.map_tile_url} opacity={0.75} />
               </Overlay>
             )}
@@ -60,7 +64,7 @@ export default function MapPage() {
         </MapContainer>
       </Card>
 
-      <div className="flex flex-wrap items-center gap-5 text-sm text-slate-600">
+      {result?.map_tile_url && <div className="flex flex-wrap items-center gap-5 text-sm text-slate-600">
         {LEGEND.map((l) => (
           <span key={l.label} className="inline-flex items-center gap-1.5">
             <span className={`inline-block h-3 w-3 rounded ${l.c}`} />
@@ -68,7 +72,7 @@ export default function MapPage() {
             <InfoHint text={l.tip} />
           </span>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }

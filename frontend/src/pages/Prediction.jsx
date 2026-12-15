@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { getBlocks } from "../api";
+import { getBlocks, getHealth } from "../api";
 import { useJob } from "../hooks/useJob";
 import { useResult } from "./ResultContext";
 import { Card, Field, Input, Select, Alert, Spinner, InfoHint } from "../components/ui";
 
-const S2_START = "2015-06-23"; // Sentinel-2 surface reflectance archive begins here
+const S2_START = "2017-03-28";
+const DAY_MS = 86_400_000;
 const today = () => new Date().toISOString().slice(0, 10);
 
 // Catch obviously-bad date ranges before hitting the backend.
@@ -17,12 +18,13 @@ function validate(form) {
     ["Current", form.curr_start, form.curr_end],
   ]) {
     if (!s || !e) { errs.push(`${name} period needs both a start and end date.`); continue; }
-    if (e <= s) errs.push(`${name} period end date must be after its start date.`);
-    if (s < S2_START) errs.push(`${name} period predates Sentinel-2 imagery (available from June 2015).`);
+    if (e < s) errs.push(`${name} period must end on or after its start date.`);
+    if (Date.parse(e) - Date.parse(s) >= 31 * DAY_MS) errs.push(`${name} period may span at most 31 days.`);
+    if (s < S2_START) errs.push(`${name} period predates this surface reflectance collection.`);
     if (e > now) errs.push(`${name} period is in the future — no imagery exists yet.`);
   }
-  if (form.prev_start && form.curr_start && form.curr_start < form.prev_start)
-    errs.push("Current period starts before the previous period — usually you compare an earlier month to a later one.");
+  if (form.prev_end && form.curr_start && form.curr_start <= form.prev_end)
+    errs.push("The previous period must end before the current period starts.");
   return errs;
 }
 
@@ -36,32 +38,42 @@ function friendlyError(msg) {
 
 export default function Prediction() {
   const [blocks, setBlocks] = useState([]);
+  const [mode, setMode] = useState(null);
+  const [loadError, setLoadError] = useState(null);
   const [areaType, setAreaType] = useState("block");
   const [form, setForm] = useState({
     block: "South West Mau",
-    model_choice: "xgboost",
-    prev_start: "2024-03-01", prev_end: "2024-04-01",
-    curr_start: "2024-06-01", curr_end: "2024-07-01",
+    prev_start: "2024-03-01", prev_end: "2024-03-31",
+    curr_start: "2024-06-01", curr_end: "2024-06-30",
   });
   const { job, error, busy, run } = useJob();
   const { setResult } = useResult();
   const nav = useNavigate();
 
-  useEffect(() => { getBlocks().then((d) => setBlocks(d.blocks)); }, []);
+  useEffect(() => {
+    let visible = true;
+    Promise.all([getBlocks(), getHealth()]).then(([areas, health]) => {
+      if (!visible) return;
+      setBlocks(areas.blocks);
+      setMode(health.demo_mode ? "demo" : "live");
+    }).catch((problem) => {
+      if (visible) setLoadError(friendlyError(problem.message));
+    });
+    return () => { visible = false; };
+  }, []);
   useEffect(() => {
     if (job?.status === "done" && job.result) { setResult({ ...job.result, job_id: job.id }); nav("/dashboard"); }
-  }, [job]); // eslint-disable-line
+  }, [job, setResult, nav]);
 
   const upd = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const issues = validate(form);
 
   const submit = (e) => {
     e.preventDefault();
-    if (issues.length) return;
+    if (issues.length || !mode || busy) return;
     run({
       area_type: areaType,
       block: areaType === "block" ? form.block : null,
-      model_choice: form.model_choice,
       previous_month: { start: form.prev_start, end: form.prev_end },
       current_month: { start: form.curr_start, end: form.curr_end },
     });
@@ -72,10 +84,12 @@ export default function Prediction() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">Run carbon monitoring</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Pick an area and two months. We fetch Sentinel-2 imagery, predict carbon per month,
-          and report the gain/loss with a warning level.
+          Compare modeled carbon density for one area over two non-overlapping date ranges.
         </p>
       </div>
+
+      {mode === "demo" && <Alert tone="warn">Synthetic demo. Results illustrate the workflow.</Alert>}
+      {loadError && <Alert tone="error">{loadError}</Alert>}
 
       <Card>
         <form onSubmit={submit} className="space-y-6 p-6">
@@ -96,9 +110,9 @@ export default function Prediction() {
           </div>
 
           <fieldset className="rounded-lg border border-slate-200 p-4">
-            <legend className="flex items-center px-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            <legend className="flex items-center px-1 text-xs font-semibold uppercase tracking-wide text-slate-600">
               Previous period
-              <InfoHint text="The earlier month. We build one cloud-free median Sentinel-2 composite from all imagery in this date range." />
+              <InfoHint text="Both dates are included. Live mode composites the usable Sentinel-2 observations." />
             </legend>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Start"><Input type="date" value={form.prev_start} onChange={upd("prev_start")} /></Field>
@@ -107,23 +121,15 @@ export default function Prediction() {
           </fieldset>
 
           <fieldset className="rounded-lg border border-slate-200 p-4">
-            <legend className="flex items-center px-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            <legend className="flex items-center px-1 text-xs font-semibold uppercase tracking-wide text-slate-600">
               Current period
-              <InfoHint text="The later month to compare against. Carbon change = current − previous." />
+              <InfoHint text="The later range starts after the previous range ends." />
             </legend>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Start"><Input type="date" value={form.curr_start} onChange={upd("curr_start")} /></Field>
               <Field label="End"><Input type="date" value={form.curr_end} onChange={upd("curr_end")} /></Field>
             </div>
           </fieldset>
-
-          <Field label="Model" tip="XGBoost is the deployed model — it predicts above-ground biomass from 7 Sentinel-2 vegetation indices, then converts to carbon.">
-
-            <Select value={form.model_choice} onChange={upd("model_choice")}>
-              <option value="xgboost">XGBoost (deployed)</option>
-              <option value="random_forest">Random Forest</option>
-            </Select>
-          </Field>
 
           {!busy && issues.length > 0 && (
             <Alert tone="warn">
@@ -134,12 +140,12 @@ export default function Prediction() {
           )}
 
           <div className="flex items-center gap-3">
-            <button type="submit" disabled={busy || issues.length > 0}
+            <button type="submit" disabled={busy || !mode || issues.length > 0}
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-green-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-green-800 focus:outline-none focus:ring-2 focus:ring-green-600 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60">
               {busy && <Spinner />}
               {busy ? (job?.stage || "Working…") : "Run carbon monitoring"}
             </button>
-            {busy && <span className="text-sm text-slate-500">This can take 30 s–2 min for large blocks.</span>}
+            {busy && <span role="status" className="text-sm text-slate-600">{job?.stage || "Submitting comparison"}</span>}
           </div>
 
           {error && !busy && (

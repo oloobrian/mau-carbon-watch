@@ -1,128 +1,192 @@
-"""Predict monthly carbon for a boundary + date range.
+"""XGBoost integration and matched-support carbon density comparison."""
 
-Two modes:
-  * REAL: GEE initialized + XGBoost model present. Builds the masked monthly median
-    composite, samples the 7 index bands PER PIXEL over the boundary, runs the model to
-    get above-ground biomass (AGB) per pixel, converts AGB -> carbon, and aggregates to
-    a mean carbon density (t C/ha).
-  * DEMO: no GEE/model. Returns deterministic synthetic carbon so the UI works E2E.
-
-Model contract (from the MSc deployment bundle, see app/model/model_meta.json):
-  * XGBoost booster predicting AGB in tonnes for one Sentinel-2 pixel (~0.01 ha).
-  * Carbon = carbon_fraction * (1 + root_shoot) * AGB  (0.47 * 1.24 by default).
-  * The model is per-pixel, so we score pixels locally (GEE can't run XGBoost) and
-    aggregate afterwards — never feed region-mean indices to a tree model (invariant #2).
-"""
-import json
 import hashlib
+import json
+from dataclasses import dataclass
 from functools import lru_cache
+from math import isfinite
 from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from app.config import get_settings
-from app.gee.auth import init_ee
+from app.errors import MonitoringError
+from app.gee.composites import monthly_median, SAMPLING_SCALE_M
 from app.gee.indices import INDEX_ORDER
+from app.schemas import ComparisonCoverage, DateRange
 
-_MODEL_DIR = Path(__file__).resolve().parent
+
+class CarbonFactors(BaseModel):
+    carbon_fraction: float = Field(gt=0, le=1)
+    root_shoot: float = Field(ge=0, le=10)
+
+
+class FeatureScaling(BaseModel):
+    type: Literal["none"]
+
+
+class ModelContract(BaseModel):
+    model_type: Literal["xgboost"]
+    model_file: str = "xgboost_model.json"
+    model_version: str = Field(min_length=1, max_length=100)
+    feature_order: list[str]
+    target: Literal["AGB_t"]
+    target_unit: Literal["t C/ha"]
+    prediction_level: Literal["per_pixel"]
+    cloud_mask: Literal["SCL"]
+    reflectance_scale: Literal[10000]
+    training_composite: Literal["monthly_median_S2_SR_HARMONIZED"]
+    scaler: FeatureScaling
+    rendvi_bands: tuple[Literal["B7"], Literal["B6"]]
+    training_parity_verified: Literal[True]
+    pixel_area_ha: Literal[0.01]
+    sample_pixels: int = Field(default=5000, ge=2, le=20_000)
+    carbon_factors: CarbonFactors
+
+    @field_validator("feature_order")
+    @classmethod
+    def validate_order(cls, value: list[str]) -> list[str]:
+        if value != INDEX_ORDER:
+            raise ValueError("feature order must exactly match the maintained Sentinel-2 contract")
+        return value
+
+    @field_validator("model_file")
+    @classmethod
+    def validate_model_filename(cls, value: str) -> str:
+        if not value.endswith(".json") or any(ch in value for ch in ("/", "\\", ":")):
+            raise ValueError("model_file must be a local XGBoost JSON filename")
+        return value
+
+
+@dataclass(frozen=True)
+class Comparison:
+    previous: float
+    current: float
+    coverage: ComparisonCoverage
+    previous_image: Any
+    current_image: Any
+    previous_rows: list[list[float]]
+    current_rows: list[list[float]]
+    previous_agb: Any
+    current_agb: Any
+    contract: ModelContract
 
 
 @lru_cache
-def load_meta() -> dict:
-    p = Path(get_settings().model_meta_path)
-    return json.loads(p.read_text()) if p.exists() else {"feature_order": INDEX_ORDER}
+def load_meta() -> ModelContract:
+    path = Path(get_settings().model_meta_path)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and data.get("training_parity_verified") is not True:
+            raise MonitoringError("Live inference requires confirmed parity with the model training workflow.")
+        return ModelContract.model_validate(data)
+    except FileNotFoundError:
+        raise MonitoringError("Live mode requires an approved model feature contract.") from None
+    except (OSError, ValidationError, ValueError):
+        raise MonitoringError("The model feature contract is invalid or could not be read.") from None
 
 
 @lru_cache
 def load_model():
-    """Return the fitted XGBoost booster, or None if the file is absent (-> DEMO)."""
-    meta = load_meta()
-    model_path = _MODEL_DIR / meta.get("model_file", "xgboost_model.json")
-    if not model_path.exists():
-        return None
     import xgboost as xgb
 
+    settings = get_settings()
+    contract = load_meta()
+    path = Path(settings.model_path) if settings.model_path else Path(settings.model_meta_path).parent / contract.model_file
+    if path.suffix.lower() != ".json" or not path.is_file():
+        raise MonitoringError("Live mode requires an approved XGBoost model in JSON format.")
     booster = xgb.Booster()
-    booster.load_model(str(model_path))
+    try:
+        booster.load_model(str(path))
+    except (OSError, xgb.core.XGBoostError):
+        raise MonitoringError("The XGBoost artifact could not be loaded.") from None
+    if booster.feature_names != contract.feature_order or booster.num_features() != len(contract.feature_order):
+        raise MonitoringError("The XGBoost artifact does not match the declared feature order.")
     return booster
 
 
-def _agb_to_carbon(agb, meta: dict):
-    """Convert above-ground biomass to total carbon using the MSc factors."""
-    cf = meta.get("carbon_factors", {"carbon_fraction": 0.47, "root_shoot": 0.24})
-    return cf["carbon_fraction"] * (1 + cf["root_shoot"]) * agb
+def carbon_density_factor(contract: ModelContract) -> float:
+    factors = contract.carbon_factors
+    return (1 + factors.root_shoot) * factors.carbon_fraction / contract.pixel_area_ha
 
 
-def _demo_carbon(area_label: str, start: str) -> float:
-    """Deterministic pseudo value in a realistic range (~60-95 t C/ha)."""
-    h = int(hashlib.sha256(f"{area_label}|{start}".encode()).hexdigest(), 16)
-    return round(60 + (h % 3500) / 100.0, 1)
+def demo_carbon(area_label: str, period: DateRange) -> float:
+    identity = f"{area_label}|{period.start}|{period.end}"
+    digest = hashlib.sha256(identity.encode()).hexdigest()
+    return round(60 + (int(digest, 16) % 3500) / 100.0, 1)
 
 
 def is_demo() -> bool:
-    s = get_settings()
-    if s.demo_mode:
-        return True
-    return not (init_ee() and load_model() is not None)
+    return get_settings().demo_mode
 
 
-def predict_carbon(area_label: str, boundary, start: str, end: str) -> float:
-    """Predicted mean carbon density (t C/ha) for the boundary over [start, end]."""
-    if is_demo():
-        return _demo_carbon(area_label, start)
+def paired_rows(features: list[dict], order: list[str]) -> tuple[list[list[float]], list[list[float]]]:
+    previous, current = [], []
+    current_names = [f"current_{name}" for name in order]
+    for feature in features:
+        properties = feature.get("properties") or {}
+        before = [properties.get(name) for name in order]
+        after = [properties.get(name) for name in current_names]
+        if all(type(value) in (int, float) and isfinite(value) for value in before + after):
+            previous.append(before)
+            current.append(after)
+    return previous, current
 
-    import ee
+
+def compare(boundary, previous: DateRange, current: DateRange) -> Comparison:
     import numpy as np
     import xgboost as xgb
-    from app.gee.composites import monthly_median, feature_stack, S2_SR
 
-    meta = load_meta()
-    order = meta.get("feature_order", INDEX_ORDER)
-    booster = load_model()
-
-    # filterDate is end-exclusive, so an empty/backwards range yields a cryptic GEE error.
-    if str(start) >= str(end):
-        raise ValueError(f"Date range end ({end}) must be after its start ({start}).")
-
-    # Fail fast with a clear message when the date range has no Sentinel-2 scenes
-    # (e.g. future dates, or before the mission started) rather than a cryptic band error.
-    n_scenes = (
-        ee.ImageCollection(S2_SR)
-        .filterBounds(boundary)
-        .filterDate(start, end)
-        .filter(ee.Filter.lt("CLOUDY_PIXEL_PERCENTAGE", 60))
-        .size()
-        .getInfo()
-    )
-    if not n_scenes:
-        raise ValueError(
-            f"No Sentinel-2 imagery found for {area_label} between {start} and {end}. "
-            "Sentinel-2 data starts in mid-2015 — try a wider or more recent date range."
-        )
-
-    composite = monthly_median(boundary, start, end)
-    stack = feature_stack(composite, order)
-
-    # Sample the index bands per pixel; the model is pixel-level so we score locally.
-    fc = stack.sample(
+    contract = load_meta()
+    model = load_model()
+    order = contract.feature_order
+    minimum = get_settings().minimum_paired_pixels
+    if contract.sample_pixels < minimum:
+        raise MonitoringError("The model sampling target is smaller than the configured minimum coverage.")
+    before_image, before_scenes, projection = monthly_median(boundary, previous.start, previous.end, "previous")
+    after_image, after_scenes, _ = monthly_median(boundary, current.start, current.end, "current")
+    before = before_image.select(order)
+    after = after_image.select(order)
+    stack = before.addBands(after.rename([f"current_{name}" for name in order]))
+    sample = stack.sample(
         region=boundary,
-        scale=10,
-        numPixels=int(meta.get("sample_pixels", 5000)),
+        projection=projection,
+        scale=SAMPLING_SCALE_M,
+        numPixels=contract.sample_pixels,
+        seed=17,
         dropNulls=True,
         geometries=False,
+        tileScale=2,
     ).getInfo()
-
-    feats = fc.get("features", [])
-    rows = [
-        [p[b] for b in order]
-        for f in feats
-        if all((p := f["properties"]).get(b) is not None for b in order)
-    ]
-    if not rows:
-        raise ValueError("No valid Sentinel-2 pixels for this area/date (cloud or gap).")
-
-    arr = np.asarray(rows, dtype=float)
-    agb = booster.predict(xgb.DMatrix(arr, feature_names=order))  # tonnes per pixel
-    carbon_per_pixel = _agb_to_carbon(agb, meta)                  # tonnes per pixel
-
-    pixel_area_ha = float(meta.get("pixel_area_ha", 0.01))
-    carbon_t_per_ha = float(np.mean(carbon_per_pixel)) / pixel_area_ha
-    return round(carbon_t_per_ha, 1)
+    previous_rows, current_rows = paired_rows(sample.get("features", []), order)
+    count = len(previous_rows)
+    if count < minimum:
+        raise MonitoringError(
+            f"Only {count} paired clear pixels were available. At least {minimum} are needed "
+            "to compare the periods. Review imagery coverage or choose different dates."
+        )
+    previous_agb = model.predict(xgb.DMatrix(np.asarray(previous_rows), feature_names=order))
+    current_agb = model.predict(xgb.DMatrix(np.asarray(current_rows), feature_names=order))
+    for predictions in (previous_agb, current_agb):
+        if predictions.shape != (count,) or not np.isfinite(predictions).all() or (predictions < 0).any():
+            raise MonitoringError("The XGBoost model returned invalid biomass estimates for this comparison.")
+    factor = carbon_density_factor(contract)
+    return Comparison(
+        previous=float(previous_agb.mean()) * factor,
+        current=float(current_agb.mean()) * factor,
+        coverage=ComparisonCoverage(
+            previous_scenes=before_scenes,
+            current_scenes=after_scenes,
+            paired_pixels=count,
+            target_pixels=contract.sample_pixels,
+            sampling_scale_m=SAMPLING_SCALE_M,
+        ),
+        previous_image=before,
+        current_image=after,
+        previous_rows=previous_rows,
+        current_rows=current_rows,
+        previous_agb=previous_agb,
+        current_agb=current_agb,
+        contract=contract,
+    )

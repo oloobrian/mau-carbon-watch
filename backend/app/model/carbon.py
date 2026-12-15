@@ -1,34 +1,48 @@
 """Carbon change + warning engine. Config-driven (config/warning_thresholds.json)."""
 import json
-from functools import lru_cache
+import os
+from math import isfinite
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
 from app.config import get_settings
-from app.schemas import WarningLevel
+from app.errors import MonitoringError
+from app.schemas import Thresholds, WarningLevel
 
-
-@lru_cache
-def _thresholds() -> dict:
-    return json.loads(open(get_settings().thresholds_path).read())
+MIN_BASELINE_T_C_HA = 0.01
 
 
 def get_thresholds() -> dict:
-    """Current thresholds config (cached)."""
-    return _thresholds()
+    path = Path(get_settings().thresholds_path)
+    return Thresholds.model_validate_json(path.read_text(encoding="utf-8")).model_dump()
 
 
 def set_thresholds(data: dict) -> dict:
-    """Persist new thresholds to the config file and refresh the cache."""
-    payload = {"_comment": "Thresholds on monthly percentage change in carbon stock. Edit via Admin.", **data}
-    with open(get_settings().thresholds_path, "w") as f:
-        json.dump(payload, f, indent=2)
-    _thresholds.cache_clear()
-    return get_thresholds()
+    """Replace the configuration atomically so readers see a complete document."""
+    payload = Thresholds.model_validate(data).model_dump()
+    path = Path(get_settings().thresholds_path)
+    temporary = None
+    try:
+        with NamedTemporaryFile(mode="w", dir=path.parent, encoding="utf-8", delete=False) as output:
+            temporary = Path(output.name)
+            json.dump(payload, output, indent=2)
+            output.write("\n")
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+    return payload
 
 
 def classify(previous: float, current: float) -> dict:
     """Given two carbon values (t C/ha), return change, status, warning, action."""
-    t = _thresholds()
+    if not isfinite(previous) or not isfinite(current) or current < 0:
+        raise MonitoringError("The model did not return usable carbon density estimates.")
+    if previous < MIN_BASELINE_T_C_HA:
+        raise MonitoringError("The previous estimate is too close to zero to classify a percentage change.")
+    t = get_thresholds()
     change = current - previous
-    pct = (change / previous * 100.0) if previous else 0.0
+    pct = change / previous * 100.0
     stable = t["stable_band_pct"]
 
     if pct > stable:
@@ -56,14 +70,12 @@ def classify(previous: float, current: float) -> dict:
 
 
 def build_message(area_label: str, result: dict) -> str:
-    w = result["warning"].value
-    if w == "red":
+    if result["status"] == "Loss":
         return (
-            f"Red Warning: Carbon loss detected in {area_label}. Predicted carbon stock "
-            f"declined {abs(result['percentage_change'])}% vs. the previous month. "
-            f"Immediate field inspection recommended. Possible causes: logging, fire, "
-            f"grazing, encroachment, or canopy degradation."
+            f"{area_label}: potential carbon stock decline detected "
+            f"({abs(result['percentage_change'])}% lower modeled carbon density). "
+            "Field verification is recommended."
         )
     if result["status"] == "Gain":
-        return f"{area_label}: carbon gain of {result['percentage_change']}% this month."
-    return f"{area_label}: {result['status'].lower()} ({result['percentage_change']}%)."
+        return f"{area_label}: modeled carbon density increased by {result['percentage_change']}%."
+    return f"{area_label}: modeled carbon density is within the configured stable band."

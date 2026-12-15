@@ -19,17 +19,17 @@ const NAV = [
 
 function Nav() {
   const cls = ({ isActive }) =>
-    `rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-      isActive ? "bg-green-700 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+    `rounded-lg px-3 py-1.5 text-sm font-medium ${
+      isActive ? "bg-green-800 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
     }`;
   return (
     <header className="sticky top-0 z-[1000] border-b border-slate-200 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
+      <div className="mx-auto flex max-w-5xl flex-col items-start gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <NavLink to="/" className="flex items-center gap-2">
-          <span className="text-xl">🌲</span>
+          <span aria-hidden="true" className="text-xl">🌲</span>
           <span className="font-bold tracking-tight text-slate-900">Mau Carbon Watch</span>
         </NavLink>
-        <nav className="flex items-center gap-1">
+        <nav aria-label="Primary navigation" className="flex flex-wrap items-center gap-1">
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className={cls}>
               {n.label}
@@ -43,7 +43,7 @@ function Nav() {
 
 function Footer() {
   return (
-    <footer className="mx-auto max-w-5xl px-4 py-8 text-center text-xs text-slate-400">
+    <footer className="mx-auto max-w-5xl px-4 py-8 text-center text-xs text-slate-600">
       Mau Carbon Watch · Sentinel-2 + ML carbon monitoring for the Mau Forest Complex
     </footer>
   );

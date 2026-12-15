@@ -8,11 +8,16 @@ __pycache__/
 backend/secrets/
 *.p12
 *.pem
+*.key
 # Models & data (large / sensitive — do not commit)
 *.pkl
 *.joblib
 backend/app/model/xgboost_model.json
+backend/app/model/model_meta.json
 backend/boundaries/*.geojson
+data/private/
+research/local/
+.pytest_cache/
 # Node
 node_modules/
 frontend/dist/

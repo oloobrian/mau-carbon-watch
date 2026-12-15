@@ -1,4 +1,5 @@
 import re
+from hmac import compare_digest
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Header
 from fastapi.responses import Response
 from app.schemas import MonitorRequest, Job, MonitorResult, Thresholds, FOREST_BLOCKS
@@ -15,7 +16,7 @@ def _require_admin(token: str) -> None:
     admin = get_settings().admin_token
     if not admin:
         raise HTTPException(403, "Admin is disabled (no ADMIN_TOKEN configured on the server).")
-    if token != admin:
+    if not compare_digest(token.encode(), admin.encode()):
         raise HTTPException(401, "Invalid admin token.")
 
 
@@ -61,7 +62,12 @@ def blocks():
 
 @router.post("/monitor", response_model=Job)
 def monitor(req: MonitorRequest, bg: BackgroundTasks):
-    job = store.create()
+    try:
+        job = store.create()
+    except store.JobCapacityError:
+        raise HTTPException(
+            503, "All monitoring slots are busy. Try again shortly.", headers={"Retry-After": "10"}
+        ) from None
     bg.add_task(pipeline.run, job.id, req)
     return job
 
@@ -89,8 +95,8 @@ def report_pdf(job_id: str):
     r = _result_or_404(job_id)
     try:
         pdf = to_pdf(r)
-    except Exception as exc:  # noqa: BLE001 — WeasyPrint needs GTK/Pango native libs
-        raise HTTPException(501, f"PDF export unavailable on this server: {exc}")
+    except (ImportError, OSError):
+        raise HTTPException(501, "PDF export is unavailable on this server. Excel export is available.") from None
     return Response(
         content=pdf,
         media_type="application/pdf",

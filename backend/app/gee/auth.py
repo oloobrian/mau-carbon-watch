@@ -1,37 +1,41 @@
-"""Earth Engine initialization via service account.
+"""Initialize Earth Engine once per process with explicitly configured credentials."""
 
-The backend authenticates non-interactively with a service-account key so it can run
-headless. For local notebook exploration you can instead use `ee.Authenticate()`.
-"""
+import logging
+from threading import Lock
+
 from app.config import get_settings
 
+_logger = logging.getLogger(__name__)
+_lock = Lock()
 _initialized = False
 
 
 def init_ee() -> bool:
-    """Initialize Earth Engine. Returns True on success, False if creds are missing.
-
-    Never raises on missing creds so the app can boot in DEMO mode.
-    """
     global _initialized
-    import ee
-    if _initialized:
-        return True
-    s = get_settings()
-    if not s.gee_project or not s.gee_service_account:
-        return False
-    # Prefer an inline JSON key (GEE_KEY_JSON secret, e.g. on Hugging Face Spaces where
-    # there is no writable key file); fall back to a key file path for local dev.
-    if s.gee_key_json:
-        creds = ee.ServiceAccountCredentials(s.gee_service_account, key_data=s.gee_key_json)
-    elif s.gee_key_file:
-        creds = ee.ServiceAccountCredentials(s.gee_service_account, s.gee_key_file)
-    else:
-        return False
-    try:
-        ee.Initialize(creds, project=s.gee_project)
+
+    with _lock:
+        if _initialized:
+            return True
+        settings = get_settings()
+        if not settings.gee_project or not settings.gee_service_account:
+            return False
+        if not (settings.gee_key_json or settings.gee_key_file):
+            return False
+        try:
+            import ee
+
+            if settings.gee_key_json:
+                credentials = ee.ServiceAccountCredentials(
+                    settings.gee_service_account, key_data=settings.gee_key_json
+                )
+            else:
+                credentials = ee.ServiceAccountCredentials(
+                    settings.gee_service_account, settings.gee_key_file
+                )
+            ee.data.setDeadline(settings.gee_timeout_seconds * 1000)
+            ee.Initialize(credentials, project=settings.gee_project)
+        except Exception as exc:
+            _logger.error("Earth Engine initialization failed (%s)", type(exc).__name__)
+            return False
         _initialized = True
         return True
-    except Exception as exc:  # noqa: BLE001
-        print(f"[gee] init failed, falling back to DEMO mode: {exc}")
-        return False

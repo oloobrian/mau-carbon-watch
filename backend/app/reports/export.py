@@ -6,6 +6,7 @@ Note: WeasyPrint needs GTK/Pango native libs — present in the Docker image,
 often absent in a bare local venv, so the PDF route returns 501 there.
 """
 from datetime import datetime, timezone
+from html import escape
 from io import BytesIO
 from app.schemas import MonitorResult
 
@@ -13,16 +14,29 @@ WARNING_HEX = {"green": "#16a34a", "yellow": "#ca8a04", "orange": "#ea580c", "re
 
 
 def _rows(r: MonitorResult):
-    return [
+    rows = [
         ("Selected area", r.area_label),
-        ("Previous month carbon (t C/ha)", r.previous_carbon),
-        ("Current month carbon (t C/ha)", r.current_carbon),
-        ("Carbon change (t C/ha)", r.carbon_change),
+        ("Data mode", "Synthetic demonstration" if r.demo else "Modeled estimate"),
+        ("Previous period", f"{r.previous_period.start} to {r.previous_period.end}" if r.previous_period else "Unavailable"),
+        ("Current period", f"{r.current_period.start} to {r.current_period.end}" if r.current_period else "Unavailable"),
+        ("Previous carbon density (t C/ha)", r.previous_carbon),
+        ("Current carbon density (t C/ha)", r.current_carbon),
+        ("Change in modeled density (t C/ha)", r.carbon_change),
         ("Percentage change (%)", r.percentage_change),
         ("Status", r.status),
         ("Warning", r.warning.value.upper()),
-        ("Recommended action", r.recommended_action),
     ]
+    if r.coverage:
+        rows.extend([
+            ("Scenes passing filter, previous", r.coverage.previous_scenes),
+            ("Scenes passing filter, current", r.coverage.current_scenes),
+            ("Paired pixels scored", r.coverage.paired_pixels),
+        ])
+    rows.append(("Recommended action", r.recommended_action))
+    return rows
+
+
+INTERPRETATION = "Use for exploratory screening. Field verification is recommended before acting."
 
 
 def to_xlsx(r: MonitorResult) -> bytes:
@@ -53,7 +67,11 @@ def to_xlsx(r: MonitorResult) -> bytes:
     ws.column_dimensions["A"].width = 32
     ws.column_dimensions["B"].width = 60
     for row in ws.iter_rows(min_row=5):
+        if isinstance(row[1].value, str):
+            row[1].data_type = "s"
         row[1].alignment = Alignment(wrap_text=True, vertical="top")
+    ws.append(["Interpretation", INTERPRETATION])
+    ws.cell(row=ws.max_row, column=2).alignment = Alignment(wrap_text=True, vertical="top")
 
     buf = BytesIO()
     wb.save(buf)
@@ -65,9 +83,9 @@ def to_pdf(r: MonitorResult) -> bytes:
 
     color = WARNING_HEX.get(r.warning.value, "#334155")
     generated = f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M UTC}"
-    demo_note = '<p class="demo">Demo mode — synthetic values (no GEE/model configured).</p>' if r.demo else ""
+    demo_note = '<p class="demo">Synthetic demonstration data.</p>' if r.demo else ""
     rows_html = "".join(
-        f"<tr><th>{k}</th><td>{v}</td></tr>" for k, v in _rows(r)[:-1]
+        f"<tr><th>{escape(k)}</th><td>{escape(str(v))}</td></tr>" for k, v in _rows(r)[:-1]
     )
     html = f"""
     <html><head><meta charset="utf-8"><style>
@@ -92,8 +110,12 @@ def to_pdf(r: MonitorResult) -> bytes:
       {demo_note}
       <p><span class="badge">{r.warning.value}</span></p>
       <table>{rows_html}</table>
-      <p class="msg">{r.message}</p>
-      <div class="action"><b>Recommended action:</b> {r.recommended_action}</div>
+      <p class="msg">{escape(r.message)}</p>
+      <div class="action"><b>Recommended action</b> {escape(r.recommended_action)}</div>
+      <p class="msg">{INTERPRETATION}</p>
     </body></html>
     """
-    return HTML(string=html).write_pdf()
+    def deny_url(*args, **kwargs):
+        raise ValueError("Report rendering uses embedded content only.")
+
+    return HTML(string=html, url_fetcher=deny_url).write_pdf()

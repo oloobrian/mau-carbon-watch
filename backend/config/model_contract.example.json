@@ -1,0 +1,18 @@
+{
+  "model_type": "xgboost",
+  "model_file": "xgboost_model.json",
+  "model_version": "example-unapproved",
+  "feature_order": ["NDVI", "EVI", "SAVI", "NDMI", "NBR", "CIre", "RENDVI"],
+  "target": "AGB_t",
+  "target_unit": "t C/ha",
+  "prediction_level": "per_pixel",
+  "cloud_mask": "SCL",
+  "reflectance_scale": 10000,
+  "training_composite": "monthly_median_S2_SR_HARMONIZED",
+  "scaler": {"type": "none"},
+  "rendvi_bands": ["B7", "B6"],
+  "training_parity_verified": false,
+  "pixel_area_ha": 0.01,
+  "sample_pixels": 5000,
+  "carbon_factors": {"carbon_fraction": 0.47, "root_shoot": 0.24}
+}

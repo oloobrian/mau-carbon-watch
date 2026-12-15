@@ -1,7 +1,7 @@
 import { useResult } from "./ResultContext";
 import { Link } from "react-router-dom";
 import WarningBadge from "../components/WarningBadge";
-import { Card, EmptyState } from "../components/ui";
+import { Alert, Card, EmptyState } from "../components/ui";
 
 export default function Report() {
   const { result: r } = useResult();
@@ -16,9 +16,9 @@ export default function Report() {
 
   const rows = [
     ["Selected area", r.area_label],
-    ["Previous month carbon", `${r.previous_carbon} t C/ha`],
-    ["Current month carbon", `${r.current_carbon} t C/ha`],
-    ["Carbon change", `${r.carbon_change} t C/ha (${r.percentage_change}%)`],
+    ["Previous period density", `${r.previous_carbon} t C/ha`],
+    ["Current period density", `${r.current_carbon} t C/ha`],
+    ["Modeled density change", `${r.carbon_change} t C/ha (${r.percentage_change}%)`],
     ["Status", r.status],
     ["Recommended action", r.recommended_action],
   ];
@@ -30,6 +30,7 @@ export default function Report() {
         <WarningBadge level={r.warning} />
       </div>
 
+      {r.demo && <Alert tone="warn">Synthetic demonstration data.</Alert>}
       <Card className="overflow-hidden">
         <table className="w-full text-left text-sm">
           <tbody>

@@ -1,11 +1,13 @@
 from enum import Enum
-from datetime import date
+from datetime import date, datetime, timezone
 from pydantic import BaseModel, Field, model_validator
 
 FOREST_BLOCKS = [
     "Eastern Mau", "South West Mau", "Transmara",
     "Maasai Mau", "Western Mau", "Southern Mau",
 ]
+SENTINEL_START = date(2017, 3, 28)
+MAX_PERIOD_DAYS = 31
 
 
 class AreaType(str, Enum):
@@ -14,7 +16,6 @@ class AreaType(str, Enum):
 
 
 class ModelChoice(str, Enum):
-    random_forest = "random_forest"
     xgboost = "xgboost"
 
 
@@ -26,6 +27,12 @@ class DateRange(BaseModel):
     def _check(self):
         if self.end < self.start:
             raise ValueError("end must be on or after start")
+        if self.start < SENTINEL_START:
+            raise ValueError("start must be on or after 2017-03-28 for this Sentinel-2 collection")
+        if self.end > datetime.now(timezone.utc).date():
+            raise ValueError("end must not be in the future")
+        if (self.end - self.start).days >= MAX_PERIOD_DAYS:
+            raise ValueError(f"each period may span at most {MAX_PERIOD_DAYS} days")
         return self
 
 
@@ -34,10 +41,12 @@ class MonitorRequest(BaseModel):
     block: str | None = Field(default=None, description="Required when area_type=block")
     previous_month: DateRange
     current_month: DateRange
-    model_choice: ModelChoice = ModelChoice.random_forest
+    model_choice: ModelChoice = ModelChoice.xgboost
 
     @model_validator(mode="after")
-    def _check_block(self):
+    def _check_request(self):
+        if self.previous_month.end >= self.current_month.start:
+            raise ValueError("the previous period must end before the current period starts")
         if self.area_type == AreaType.block:
             if not self.block:
                 raise ValueError("block is required when area_type=block")
@@ -53,6 +62,14 @@ class WarningLevel(str, Enum):
     red = "red"
 
 
+class ComparisonCoverage(BaseModel):
+    previous_scenes: int
+    current_scenes: int
+    paired_pixels: int
+    target_pixels: int
+    sampling_scale_m: int
+
+
 class MonitorResult(BaseModel):
     area_label: str
     previous_carbon: float          # t C/ha
@@ -64,14 +81,18 @@ class MonitorResult(BaseModel):
     recommended_action: str
     message: str
     map_tile_url: str | None = None
+    map_method: str | None = None
     bounds: list[list[float]] | None = None  # [[south, west], [north, east]] for map fit
     demo: bool = False
+    previous_period: DateRange | None = None
+    current_period: DateRange | None = None
+    coverage: ComparisonCoverage | None = None
 
 
 class Thresholds(BaseModel):
-    stable_band_pct: float = Field(gt=0)
-    moderate_loss_pct: float = Field(gt=0)
-    severe_loss_pct: float = Field(gt=0)
+    stable_band_pct: float = Field(gt=0, le=100)
+    moderate_loss_pct: float = Field(gt=0, le=100)
+    severe_loss_pct: float = Field(gt=0, le=100)
     actions: dict[str, str]
 
     @model_validator(mode="after")
@@ -82,8 +103,8 @@ class Thresholds(BaseModel):
         missing = required - set(self.actions)
         if missing:
             raise ValueError(f"actions must include: {sorted(required)} (missing {sorted(missing)})")
-        if any(not str(v).strip() for v in self.actions.values()):
-            raise ValueError("action text cannot be empty")
+        if any(not 1 <= len(value.strip()) <= 400 for value in self.actions.values()):
+            raise ValueError("action text must contain 1 to 400 characters")
         return self
 
 

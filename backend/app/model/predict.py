@@ -30,9 +30,10 @@ class ModelContract(BaseModel):
     model_type: Literal["xgboost"]
     model_file: str = "xgboost_model.json"
     model_version: str = Field(min_length=1, max_length=100)
+    artifact_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     feature_order: list[str]
     target: Literal["AGB_t"]
-    target_unit: Literal["t C/ha"]
+    target_unit: Literal["t biomass/pixel"]
     prediction_level: Literal["per_pixel"]
     cloud_mask: Literal["SCL"]
     reflectance_scale: Literal[10000]
@@ -98,7 +99,10 @@ def load_model():
         raise MonitoringError("Live mode requires an approved XGBoost model in JSON format.")
     booster = xgb.Booster()
     try:
-        booster.load_model(str(path))
+        model_bytes = path.read_bytes()
+        if hashlib.sha256(model_bytes).hexdigest() != contract.artifact_sha256:
+            raise MonitoringError("The XGBoost artifact checksum does not match the approved feature contract.")
+        booster.load_model(bytearray(model_bytes))
     except (OSError, xgb.core.XGBoostError):
         raise MonitoringError("The XGBoost artifact could not be loaded.") from None
     if booster.feature_names != contract.feature_order or booster.num_features() != len(contract.feature_order):

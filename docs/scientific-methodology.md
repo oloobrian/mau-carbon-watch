@@ -4,7 +4,7 @@ This document distinguishes the verified application conversion and historical r
 
 ## Biomass and carbon conversions
 
-The recovered deployment metadata specifies a per-pixel above-ground biomass regression target, nominal 10 m pixel area, root-to-shoot ratio of 0.24 and carbon fraction of 0.47. The carbon fraction also occurs in historical methods sidecars. These are the assumptions used in the deployment configuration. Their final academic adoption, ecological applicability and validation remain unverified.
+The recovered deployment metadata describes a per-pixel above-ground biomass regression target, nominal 10 m pixel area, root-to-shoot ratio of 0.24 and carbon fraction of 0.47. Its legacy target-unit label was inconsistent with the scoring wrapper, which returns AGB mass in tonnes for an input observation. The corrected application contract specifies tonnes of biomass per modeled pixel. Confirmation that the original trained response corresponds to this pixel area requires primary research evidence. The carbon fraction also occurs in historical methods sidecars. These are the assumptions used in the deployment configuration. Their final academic adoption, ecological applicability and validation remain unverified.
 
 | Quantity | Calculation under the deployment assumptions | Unit |
 | --- | --- | --- |

@@ -4,7 +4,7 @@ The synthetic demo exercises the app without imagery, geometry files, or a fitte
 
 The live implementation builds masked Sentinel-2 Level-2A median composites, calculates the [seven configured features](feature-contract.md), and scores both periods on a common set of valid pixel locations. Scene counts and paired pixel counts describe the available support. The default minimum of 100 pairs is an engineering safeguard. It does not establish representative coverage.
 
-The XGBoost output represents above-ground biomass in tonnes per modeled pixel. Given an approved root-to-shoot factor and carbon fraction, estimated pixel carbon is `AGB * (1 + root_shoot) * carbon_fraction`. Dividing by pixel area in hectares gives t C/ha. The reported density for each period is the mean across paired usable pixels. Relative change is `100 * (current - previous) / previous`. A near-zero baseline, negative predictions, and non-finite predictions prevent classification.
+The live contract requires the XGBoost output to represent above-ground biomass in tonnes per modeled pixel, with the target units and area independently verified before live scoring. Given an approved root-to-shoot factor and carbon fraction, estimated pixel carbon is `AGB * (1 + root_shoot) * carbon_fraction`. Dividing by pixel area in hectares gives t C/ha. The reported density for each period is the mean across paired usable pixels. Relative change is `100 * (current - previous) / previous`. A near-zero baseline, negative predictions, and non-finite predictions prevent classification.
 
 The map uses an Earth Engine Random Forest surrogate fitted to XGBoost predictions. It is an approximate layer distinct from the numeric comparison. The public synthetic demo shows the basemap.
 

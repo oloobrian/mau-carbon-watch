@@ -70,4 +70,16 @@ def load_boundary(area_type: str, block: str | None) -> tuple[dict, list[list[fl
     geometry = {"type": "Polygon", "coordinates": polygons[0]} if len(polygons) == 1 else {
         "type": "MultiPolygon", "coordinates": polygons,
     }
+    # Overlapping components and self-intersecting rings make a comparison's
+    # spatial support ambiguous. Require an approved, valid boundary instead
+    # of silently repairing research geometry.
+    from shapely.errors import GEOSException
+    from shapely.geometry import shape
+
+    try:
+        polygon = shape(geometry)
+        if polygon.is_empty or not polygon.is_valid or polygon.area <= 0:
+            raise MonitoringError("The selected boundary has invalid polygon topology. Review the authorized geometry.")
+    except (GEOSException, TypeError, ValueError):
+        raise MonitoringError("The selected boundary has invalid polygon topology. Review the authorized geometry.") from None
     return geometry, [[min(lats), min(lons)], [max(lats), max(lons)]]

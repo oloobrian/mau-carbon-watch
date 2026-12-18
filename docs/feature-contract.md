@@ -22,4 +22,4 @@ This evidence establishes an inconsistency between the historical export and the
 
 ## Live model requirements
 
-The loader requires explicit confirmation of training parity and the exact ordered feature names from the JSON booster. Validate the preprocessing, model version, units and inputs with an approved artifact. The [example contract](../backend/config/model_contract.example.json) keeps parity unverified and is suitable for illustrating the schema.
+The loader requires explicit confirmation of training parity, the exact artifact SHA-256 checksum and ordered feature names from the JSON booster. The declared `AGB_t` response must be biomass per modeled pixel (`t biomass/pixel`), with 0.01 ha explicitly validated as its support. Legacy metadata declaring `t C/ha` fails the contract; that is the density output after conversion. Validate preprocessing, area and units against the original training workflow. See the [scientific validation findings](scientific-validation.md). The [example contract](../backend/config/model_contract.example.json) keeps parity unverified and is suitable for illustrating the schema.

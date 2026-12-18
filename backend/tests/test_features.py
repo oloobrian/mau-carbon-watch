@@ -1,4 +1,5 @@
 from datetime import date
+import hashlib
 import json
 from unittest.mock import MagicMock
 
@@ -17,7 +18,8 @@ from app.schemas import DateRange
 def declared_contract():
     return {
         "model_type": "xgboost", "model_file": "toy.json", "model_version": "synthetic-test-v1",
-        "feature_order": INDEX_ORDER, "target": "AGB_t", "target_unit": "t C/ha",
+        "artifact_sha256": "0" * 64,
+        "feature_order": INDEX_ORDER, "target": "AGB_t", "target_unit": "t biomass/pixel",
         "prediction_level": "per_pixel", "pixel_area_ha": 0.01,
         "cloud_mask": "SCL", "reflectance_scale": 10000,
         "training_composite": "monthly_median_S2_SR_HARMONIZED", "scaler": {"type": "none"},
@@ -50,16 +52,17 @@ def test_contract_validates_order_units_and_preprocessing():
     for conflict in (
         {"feature_order": INDEX_ORDER[::-1]}, {"rendvi_bands": ["B8", "B5"]},
         {"prediction_level": "regional_mean"}, {"training_parity_verified": False},
+        {"target_unit": "t C/ha"}, {"target_unit": "t biomass/ha"},
+        {"pixel_area_ha": 1}, {"artifact_sha256": "unverified"},
         {"reflectance_scale": 1}, {"scaler": {"type": "standard"}},
     ):
         with pytest.raises(ValueError):
             predict.ModelContract.model_validate({**declared_contract(), **conflict})
 
 
-@pytest.mark.parametrize("reverse_order", [False, True])
-def test_synthetic_booster_feature_names(tmp_path, monkeypatch, reverse_order):
+@pytest.mark.parametrize("reverse_order, wrong_hash", [(False, False), (True, False), (False, True)])
+def test_synthetic_booster_feature_names(tmp_path, monkeypatch, reverse_order, wrong_hash):
     metadata = tmp_path / "model_meta.json"
-    metadata.write_text(json.dumps(declared_contract()), encoding="utf-8")
     monkeypatch.setattr(get_settings(), "model_meta_path", str(metadata))
     monkeypatch.setattr(get_settings(), "model_path", "")
     predict.load_meta.cache_clear()
@@ -67,9 +70,17 @@ def test_synthetic_booster_feature_names(tmp_path, monkeypatch, reverse_order):
     order = INDEX_ORDER[::-1] if reverse_order else INDEX_ORDER
     matrix = xgb.DMatrix(np.ones((2, 7)), label=[1, 1], feature_names=order)
     model = xgb.train({"nthread": 1}, matrix, num_boost_round=1)
-    model.save_model(tmp_path / "toy.json")
+    artifact = tmp_path / "toy.json"
+    model.save_model(artifact)
+    contract = declared_contract()
+    if not wrong_hash:
+        contract["artifact_sha256"] = hashlib.sha256(artifact.read_bytes()).hexdigest()
+    metadata.write_text(json.dumps(contract), encoding="utf-8")
     try:
-        if reverse_order:
+        if wrong_hash:
+            with pytest.raises(MonitoringError, match="checksum"):
+                predict.load_model()
+        elif reverse_order:
             with pytest.raises(MonitoringError, match="feature order"):
                 predict.load_model()
         else:
@@ -77,6 +88,16 @@ def test_synthetic_booster_feature_names(tmp_path, monkeypatch, reverse_order):
     finally:
         predict.load_model.cache_clear()
         predict.load_meta.cache_clear()
+
+
+def test_biomass_mass_and_density_conversion():
+    contract = predict.ModelContract.model_validate(declared_contract())
+    agb_tonnes = 1.0
+    total_biomass = agb_tonnes * (1 + contract.carbon_factors.root_shoot)
+    carbon_tonnes = total_biomass * contract.carbon_factors.carbon_fraction
+    assert carbon_tonnes == pytest.approx(0.5828)
+    assert agb_tonnes * predict.carbon_density_factor(contract) == pytest.approx(58.28)
+    assert carbon_tonnes * 44 / 12 == pytest.approx(2.136933333)
 
 
 def test_unreviewed_metadata_cannot_activate_live_mode(tmp_path, monkeypatch):
@@ -156,3 +177,16 @@ def test_all_polygon_parts_are_retained(tmp_path, monkeypatch):
     assert geometry["type"] == "MultiPolygon"
     assert len(geometry["coordinates"]) == 2
     assert bounds == [[0, 1], [1, 5]]
+
+
+def test_overlapping_boundary_components_are_rejected(tmp_path, monkeypatch):
+    monkeypatch.setattr(get_settings(), "boundaries_dir", str(tmp_path))
+    polygons = [
+        [[[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]]],
+        [[[1, 1], [3, 1], [3, 3], [1, 3], [1, 1]]],
+    ]
+    (tmp_path / "entire_mau.geojson").write_text(json.dumps({
+        "type": "MultiPolygon", "coordinates": polygons,
+    }), encoding="utf-8")
+    with pytest.raises(MonitoringError, match="invalid polygon topology"):
+        boundaries.load_boundary("entire_mau", None)

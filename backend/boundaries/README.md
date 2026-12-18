@@ -12,4 +12,4 @@ western_mau.geojson
 southern_mau.geojson
 ```
 
-Set `BOUNDARIES_DIR` to the approved directory. A file can contain a Polygon, MultiPolygon, Feature, or FeatureCollection. Coordinates are longitude and latitude. Multipart inputs retain their parts. Validate topology, source edition, area, overlaps, and membership before deployment. The combined geometry should come from an approved union workflow. Supply data with documented usage rights and keep local geospatial files outside the release.
+Set `BOUNDARIES_DIR` to the approved directory. A file can contain a Polygon, MultiPolygon, Feature, or FeatureCollection. Coordinates are longitude and latitude. Multipart inputs retain their parts. Invalid or overlapping polygon topology is rejected. Validate topology, source edition, area, overlaps, and membership before deployment. The combined geometry should come from an approved union workflow. Supply data with documented usage rights and keep local geospatial files outside the release.

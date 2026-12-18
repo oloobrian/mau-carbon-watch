@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { STATIC_DEMO } from "../api";
 import { useResult } from "./ResultContext";
 import { Link } from "react-router-dom";
 import WarningBadge from "../components/WarningBadge";
@@ -5,6 +7,20 @@ import { Alert, Card, EmptyState } from "../components/ui";
 
 export default function Report() {
   const { result: r } = useResult();
+  const [downloadError, setDownloadError] = useState("");
+  const [downloading, setDownloading] = useState(false);
+  const download = async (format) => {
+    setDownloading(true);
+    setDownloadError("");
+    try {
+      const { downloadSyntheticReport } = await import("../staticReports.js");
+      await downloadSyntheticReport(r, format);
+    } catch {
+      setDownloadError("The report could not be generated. Please try again.");
+    } finally {
+      setDownloading(false);
+    }
+  };
   if (!r)
     return (
       <EmptyState
@@ -44,8 +60,20 @@ export default function Report() {
         </table>
       </Card>
 
+      {downloadError && <Alert tone="error">{downloadError}</Alert>}
       <div className="flex flex-wrap items-center gap-3">
-        {r.job_id ? (
+        {STATIC_DEMO ? (
+          <>
+            <button type="button" disabled={downloading} onClick={() => download("pdf")}
+              className="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-800 disabled:opacity-60">
+              Download PDF
+            </button>
+            <button type="button" disabled={downloading} onClick={() => download("xlsx")}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
+              Download Excel
+            </button>
+          </>
+        ) : r.job_id ? (
           <>
             <a href={`/api/jobs/${r.job_id}/report.pdf`} target="_blank" rel="noreferrer"
               className="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-800">

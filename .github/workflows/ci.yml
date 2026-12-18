@@ -21,9 +21,16 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: backend/requirements*.txt
+          cache-dependency-path: |
+            backend/requirements*.txt
+            backend/constraints.txt
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m pytest -q
+      - name: Audit resolved backend dependencies
+        run: |
+          python -m pip freeze > /tmp/mau-resolved-requirements.txt
+          python -m pip install pip-audit==2.10.1
+          pip-audit --disable-pip --no-deps -r /tmp/mau-resolved-requirements.txt
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -35,4 +42,6 @@ jobs:
         with:
           node-version: "22"
       - run: corepack pnpm install --frozen-lockfile
+      - run: corepack pnpm audit --prod
+      - run: corepack pnpm test
       - run: corepack pnpm build

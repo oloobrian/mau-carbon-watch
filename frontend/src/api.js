@@ -1,6 +1,8 @@
 const REQUEST_TIMEOUT_MS = 15_000;
+export const STATIC_DEMO = import.meta.env.MODE === "pages";
 
 async function request(path, options) {
+  if (STATIC_DEMO) return (await import("./staticDemo.js")).requestDemo(path, options);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {

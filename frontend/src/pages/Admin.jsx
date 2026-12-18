@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getAdminStatus, getThresholds, saveThresholds } from "../api";
+import { getAdminStatus, getThresholds, saveThresholds, STATIC_DEMO } from "../api";
 import { Card, Field, Input, Textarea, Alert, Spinner, InfoHint } from "../components/ui";
 
 const LEVELS = [
@@ -58,20 +58,20 @@ export default function Admin() {
       </div>
 
       {!enabled && (
-        <Alert tone="warn">Admin editing is disabled on this server (no <code>ADMIN_TOKEN</code> configured). You can view the values but saving will be rejected.</Alert>
+        <Alert tone="warn">{STATIC_DEMO ? "The public synthetic demo uses fixed, illustrative warning thresholds." : <>Admin editing is disabled on this server (no <code>ADMIN_TOKEN</code> configured). You can view the values but saving will be rejected.</>}</Alert>
       )}
 
       <Card>
         <form onSubmit={save} className="space-y-6 p-6">
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Stable band %" tip="Changes within ±this percent count as Stable (yellow).">
-              <Input type="number" step="0.1" min="0" value={form.stable_band_pct} onChange={num("stable_band_pct")} />
+              <Input readOnly={!enabled} type="number" step="0.1" min="0" value={form.stable_band_pct} onChange={num("stable_band_pct")} />
             </Field>
             <Field label="Moderate loss %" tip="Loss at or above this percent is Orange.">
-              <Input type="number" step="0.1" min="0" value={form.moderate_loss_pct} onChange={num("moderate_loss_pct")} />
+              <Input readOnly={!enabled} type="number" step="0.1" min="0" value={form.moderate_loss_pct} onChange={num("moderate_loss_pct")} />
             </Field>
             <Field label="Severe loss %" tip="Loss at or above this percent is Red.">
-              <Input type="number" step="0.1" min="0" value={form.severe_loss_pct} onChange={num("severe_loss_pct")} />
+              <Input readOnly={!enabled} type="number" step="0.1" min="0" value={form.severe_loss_pct} onChange={num("severe_loss_pct")} />
             </Field>
           </div>
           <p className="text-xs text-slate-600">Set the stable threshold below moderate, and moderate below severe.</p>
@@ -83,11 +83,12 @@ export default function Admin() {
             </div>
             {LEVELS.map(([lvl, label]) => (
               <Field key={lvl} label={label}>
-                <Textarea rows={2} maxLength={400} value={form.actions[lvl] || ""} onChange={act(lvl)} />
+                <Textarea readOnly={!enabled} rows={2} maxLength={400} value={form.actions[lvl] || ""} onChange={act(lvl)} />
               </Field>
             ))}
           </div>
 
+          {!STATIC_DEMO && (<>
           <Field label="Admin token" tip="Enter the token configured on the server.">
             <Input type="password" value={token} placeholder="Required to save"
               onChange={(e) => setToken(e.target.value)} autoComplete="off" />
@@ -106,6 +107,7 @@ export default function Admin() {
           <p className="text-xs text-slate-600">
             New comparisons use saved thresholds. Container deployments need a persistent config volume to retain edits.
           </p>
+          </>)}
         </form>
       </Card>
     </div>

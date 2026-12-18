@@ -67,8 +67,8 @@ export function Tooltip({ text, place = "top", children }) {
   const id = useId();
   const pos =
     place === "bottom"
-      ? "top-full mt-2"
-      : "bottom-full mb-2";
+      ? "xl:top-full xl:bottom-auto xl:mt-2"
+      : "xl:bottom-full xl:mb-2";
   const arrow =
     place === "bottom"
       ? "bottom-full border-b-slate-900 border-t-transparent"
@@ -79,10 +79,10 @@ export function Tooltip({ text, place = "top", children }) {
       <span
         id={id}
         role="tooltip"
-        className={`pointer-events-none absolute left-1/2 z-50 w-60 -translate-x-1/2 rounded-lg bg-slate-900 px-3 py-2 text-xs font-normal normal-case leading-snug tracking-normal text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 ${pos}`}
+        className={`pointer-events-none fixed inset-x-4 bottom-4 z-50 xl:absolute xl:left-1/2 xl:right-auto xl:w-60 xl:-translate-x-1/2 rounded-lg bg-slate-900 px-3 py-2 text-xs font-normal normal-case leading-snug tracking-normal text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 ${pos}`}
       >
         {text}
-        <span className={`absolute left-1/2 -translate-x-1/2 border-4 border-x-transparent ${arrow}`} />
+        <span className={`absolute hidden xl:block left-1/2 -translate-x-1/2 border-4 border-x-transparent ${arrow}`} />
       </span>
     </span>
   );

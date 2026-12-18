@@ -8,6 +8,7 @@ RUN corepack enable
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY frontend/ ./
+COPY backend/config/warning_thresholds.json /app/backend/config/warning_thresholds.json
 RUN pnpm build
 
 # ---- Stage 2: Python backend runtime ----
@@ -24,8 +25,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-COPY backend/requirements.txt ./backend/requirements.txt
-RUN pip install -r backend/requirements.txt
+COPY backend/requirements.txt backend/constraints.txt ./backend/
+RUN pip install --upgrade 'pip>=26.2' 'setuptools>=84.1.0' && pip install -r backend/requirements.txt
 
 COPY backend/ ./backend/
 # Built frontend is served by FastAPI from backend/static (see app/main.py).

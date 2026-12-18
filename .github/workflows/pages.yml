@@ -56,3 +56,10 @@ jobs:
       - name: Publish static site
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Verify the published HTTPS endpoint
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "$PAGE_URL" --output /tmp/mau-index.html
+          grep -F "<title>Mau Carbon Watch" /tmp/mau-index.html

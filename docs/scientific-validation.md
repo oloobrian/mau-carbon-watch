@@ -6,7 +6,7 @@ This release reviewed the private model bundle, deployment metadata, field and s
 
 | Item | Verified evidence | Scientific status |
 | --- | --- | --- |
-| Fitted XGBoost feature order | Bundle metadata, scoring wrapper and booster header agree on NDVI, EVI, SAVI, NDMI, NBR, CIre, RENDVI. | Interface verified. |
+| Fitted XGBoost feature order | Bundle metadata, scoring wrapper and booster header agree on NDVI, EVI, SAVI, NDMI, NBR, CIre, RENDVI. The private application copy is byte-identical to the bundle booster. Its version 3.3.0 header loads with the pinned XGBoost 3.2.0 library. | Interface verified. |
 | Historical red-edge formula | Earlier exact-pixel extraction values match (B8 − B5) / (B8 + B5); the application's expression is (B7 − B6) / (B7 + B6). | Actual training formula unresolved. A fitted tree's feature names and thresholds cannot identify a transform. |
 | Training provenance | The bundle describes a merged complete-case dataset, a split and tuned Random Forest/XGBoost artifacts. Metadata contains reported evaluation metrics and links the preprocessing to a thesis R Markdown. | The referenced training dataset and R Markdown were unavailable; the split, preprocessing and metrics could not be independently reproduced. Unpublished metric values remain private. |
 | Target | Bundle metadata names the response `AGB_t`; both scoring wrappers convert AGB mass in tonnes to carbon mass in tonnes. | Input observation area and allometric methodology remain to be established. |

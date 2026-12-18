@@ -2,6 +2,8 @@
 
 # Mau Carbon Watch
 
+[**Open the live synthetic demonstration**](https://oloobrian.github.io/mau-carbon-watch/) · [Deployment and limitations](docs/deployment.md#public-synthetic-deployment)
+
 Mau Carbon Watch is a research software prototype for comparing modeled forest carbon density across two observation periods in Kenya's Mau Forest Complex using satellite remote sensing, geospatial processing and machine learning. It translates technical research workflows into an interactive monitoring and decision-support application.
 
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-334155?logo=python&logoColor=white) ![Google Earth Engine](https://img.shields.io/badge/Google%20Earth%20Engine-geospatial-176B46?logo=googleearth&logoColor=white) ![Sentinel-2](https://img.shields.io/badge/Sentinel--2-L2A-176B46) ![XGBoost](https://img.shields.io/badge/XGBoost-3.2-334155) ![FastAPI](https://img.shields.io/badge/FastAPI-API-176B46?logo=fastapi&logoColor=white) ![React](https://img.shields.io/badge/React-18-334155?logo=react&logoColor=white) ![Leaflet](https://img.shields.io/badge/Leaflet-maps-176B46?logo=leaflet&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-container-334155?logo=docker&logoColor=white) [![Demo checks](https://github.com/oloobrian/mau-carbon-watch/actions/workflows/ci.yml/badge.svg)](https://github.com/oloobrian/mau-carbon-watch/actions/workflows/ci.yml)
@@ -22,7 +24,7 @@ Historical work explored eight forest boundary assets, field-coordinate and date
 
 The maintained live workflow derives seven Sentinel-2 vegetation indices and scores both periods with a supplied XGBoost model on paired usable pixels. The numeric outputs are modeled carbon density comparisons in tonnes of carbon per hectare. A separately fitted Random Forest surrogate provides an approximate spatial change overlay.
 
-The public demo uses deterministic synthetic data to demonstrate the monitoring, warning and reporting workflow. The image below is a screenshot of the running synthetic demo.
+The public synthetic demo runs locally in the visitor's browser on GitHub Pages, using the same deterministic comparison recipe and illustrative warning thresholds as the FastAPI demo. It supports region and period selection, dashboards, interactive basemaps and PDF/Excel downloads. The image below is a screenshot of the running synthetic demo.
 
 ![Actual dashboard from the synthetic demo](assets/synthetic-dashboard.png)
 
@@ -35,20 +37,22 @@ The public demo uses deterministic synthetic data to demonstrate the monitoring,
 
 ```mermaid
 flowchart LR
-  R["Region and two periods"] --> J["Monitoring job"]
-  J --> D["Synthetic comparison"]
+  R["Region and two periods"] --> P["Public browser-only synthetic comparison"]
+  P --> O["Dashboard and reports"]
+  R --> J["FastAPI monitoring job"]
+  J --> D["API-backed synthetic comparison"]
   J --> S["Authorized Sentinel-2 workflow"]
   S --> X["XGBoost on paired usable pixels"]
   X --> M["Approximate Random Forest overlay"]
-  D --> O["Dashboard and reports"]
+  D --> O
   X --> O
 ```
 
 See the [monitoring methodology](docs/monitoring.md), [feature contract](docs/feature-contract.md) and [scientific validation findings](docs/scientific-validation.md) for formulas, spatial coverage and comparison safeguards. The [research reproducibility framework](research/README.md) provides sanitized examples and validation procedures.
 
-## Run the demo
+## Run the demo locally
 
-Use Python 3.11 and Node.js 22. Start the API in a PowerShell terminal from the repository root:
+The hosted demo requires no installation or credentials. For the API-backed local demo, use Python 3.11 and Node.js 22. Start the API in a PowerShell terminal from the repository root:
 
 ```powershell
 cd backend

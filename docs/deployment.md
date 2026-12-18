@@ -23,7 +23,7 @@ The [model contract example](../backend/config/model_contract.example.json) is a
 
 ## Public synthetic deployment
 
-The GitHub Pages build uses the existing React interface and a browser-only synthetic comparison adapter. It shares the backend's deterministic density recipe and warning configuration, and its regression fixtures cover the six blocks and entire-complex option. The app uses hash-based navigation, validates inputs, retains only the latest comparison in the current tab, and generates downloadable PDF and XLSX reports locally. Its map offers interactive basemaps; scientific change overlays require authorized live inference. Public administration is read-only, and credentials and fitted models are absent from the static artifact.
+The [public synthetic demonstration](https://oloobrian.github.io/mau-carbon-watch/) is deployed through GitHub Pages. The build uses the existing React interface and a browser-only synthetic comparison adapter. It shares the backend's deterministic density recipe and warning configuration, and its regression fixtures cover the six blocks and entire-complex option. The app uses hash-based navigation, validates inputs, retains only the latest comparison in the current tab, and generates downloadable PDF and XLSX reports locally. Its map offers interactive basemaps; scientific change overlays require authorized live inference. Public administration is read-only, and credentials and fitted models are absent from the static artifact.
 
 Build locally with:
 
@@ -35,7 +35,7 @@ corepack pnpm build:pages
 corepack pnpm preview
 ```
 
-The [Pages workflow](../.github/workflows/pages.yml) tests the backend contracts and browser demo, builds and uploads only the static frontend artifact, then deploys through GitHub Actions. HTTPS is provided by GitHub Pages. Site availability is checked with an HTTPS request, followed by the browser's synthetic health and monitoring workflow. There is no server-side monitoring job or authentication service in the public deployment.
+The [Pages workflow](../.github/workflows/pages.yml) tests the backend contracts and browser demo, builds and uploads only the static frontend artifact, then deploys through GitHub Actions. HTTPS is provided by GitHub Pages. Site availability is checked automatically with an HTTPS request after deployment. Browser acceptance tests exercise synthetic health, monitoring, desktop and mobile layouts, maps and report downloads. There is no server-side monitoring job or authentication service in the public deployment.
 
 | Hosting approach | Assessment |
 | --- | --- |

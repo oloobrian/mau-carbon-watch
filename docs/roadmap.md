@@ -7,6 +7,7 @@ The following status reflects the inspected artifacts, existing source and publi
 | Coordinate parsing, station aggregation, plot attribution, field-date imagery matching | Historical research experiment | Recovered scripts and tables. Final dataset and date/CRS reconciliation are pending. |
 | Sentinel-2 extraction, generated sampling, exact pixels, buffers and neighborhoods | Historical research experiment | Export schemas and technical counts recovered. Reproduce with approved versions, masks and coordinates. |
 | GEDI, LAI, EVI and GLCM exploration | Historical research experiment / partly verified | Some products and exports recovered; exact product and texture recipes require original scripts. |
+| Public browser-only synthetic demonstration | Implemented and verified over HTTPS | GitHub Pages, desktop/mobile comparison, interactive basemaps and PDF/Excel downloads. |
 | Six region selections and whole-complex interface | Implemented and verified in demo | Local audit found invalid whole-complex topology; approved repair and OlPusimoru asset reconciliation remain necessary. |
 | Monthly comparison UI, warnings, job status, PDF and Excel reports | Implemented and verified in offline checks | Synthetic inputs and mocked dependencies establish software behavior. Native PDF dependencies are needed for real export. |
 | Live Sentinel-2 composite and paired-feature extraction | Implemented, live validation pending | Guarded Earth Engine path, quality checks and common support. Execute an authorized acceptance run. |

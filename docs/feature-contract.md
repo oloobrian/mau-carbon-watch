@@ -14,6 +14,12 @@ The lookup order is case-sensitive and checked against the XGBoost artifact at l
 
 B2 is blue, B4 red, B5/B6/B7 red edge, B8 broad near infrared, and B11/B12 short-wave infrared. B3 and B8A exist in the source collection. The seven feature expressions above have no dependence on those two bands. Earth Engine `normalizedDifference` masks negative input values. The workflow applies a scene-cloud limit and SCL masking before the bandwise median, divides scaled reflectance by 10,000, and computes features after the composite. It applies no learned feature scaler. Masked, missing, or non-finite values remove the pair. The working grid does not upgrade a source band's native resolution. [Sentinel-2 band specifications](https://developers.google.com/earth-engine/datasets/catalog/COPERNICUS_S2_SR_HARMONIZED) and [Earth Engine normalized difference semantics](https://developers.google.com/earth-engine/apidocs/ee-image-normalizeddifference).
 
+## Historical red-edge discrepancy
+
+A formula audit of 377 records in an earlier exact-pixel seasonal export found that its `CIre` values matched `B8 / B5 - 1` in all inspected records (absolute tolerance 1e-6). The exported `RENDVI` values instead matched `(B8 - B5) / (B8 + B5)` across those records. The application's `(B7 - B6) / (B7 + B6)` expression matched none. An earlier recovered script called the former expression NDRE.
+
+This evidence establishes an inconsistency between the historical export and the maintained feature expression. The original training transformations used by the supplied booster remain unverified. Retain the training-parity requirement and resolve the formula against the approved model training records before enabling live inference. Raw spectral bands, scene counts, GEDI and other exploratory variables are outside the seven-feature model input. See the [historical workflows](research-history.md).
+
 ## Live model requirements
 
 The loader requires explicit confirmation of training parity and the exact ordered feature names from the JSON booster. Validate the preprocessing, model version, units and inputs with an approved artifact. The [example contract](../backend/config/model_contract.example.json) keeps parity unverified and is suitable for illustrating the schema.

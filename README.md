@@ -2,9 +2,27 @@
 
 # Mau Carbon Watch
 
-Mau Carbon Watch is a research software prototype for comparing modeled forest carbon density across two observation periods in Kenya's Mau Forest Complex. The public demo uses deterministic synthetic data to show the monitoring, warning, and reporting workflow.
+Mau Carbon Watch is a research software prototype for comparing modeled forest carbon density across two observation periods in Kenya's Mau Forest Complex using satellite remote sensing, geospatial processing and machine learning. It translates technical research workflows into an interactive monitoring and decision-support application.
 
-Choose the whole complex or one of six application regions. The app reports density in tonnes of carbon per hectare, with indicative warnings and suggestions for imagery review or field verification.
+![Python 3.11](https://img.shields.io/badge/Python-3.11-334155?logo=python&logoColor=white) ![Google Earth Engine](https://img.shields.io/badge/Google%20Earth%20Engine-geospatial-176B46?logo=googleearth&logoColor=white) ![Sentinel-2](https://img.shields.io/badge/Sentinel--2-L2A-176B46) ![XGBoost](https://img.shields.io/badge/XGBoost-3.2-334155) ![FastAPI](https://img.shields.io/badge/FastAPI-API-176B46?logo=fastapi&logoColor=white) ![React](https://img.shields.io/badge/React-18-334155?logo=react&logoColor=white) ![Leaflet](https://img.shields.io/badge/Leaflet-maps-176B46?logo=leaflet&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-container-334155?logo=docker&logoColor=white) [![Demo checks](https://github.com/oloobrian/mau-carbon-watch/actions/workflows/ci.yml/badge.svg)](https://github.com/oloobrian/mau-carbon-watch/actions/workflows/ci.yml)
+
+## Research background and acknowledgments
+
+The project grew out of technical assistance provided to **Onyango Fred Junior**, whose MSc Applied Statistics research at Jomo Kenyatta University of Agriculture and Technology (JKUAT) is titled *Leveraging Machine Learning and Satellite Remote Sensing to Estimate Carbon Sequestration in the Mau Forest Complex*.
+
+**Brian Ochieng Oloo**, BSc Mathematics and Computer Science (JKUAT), contributed as a **Research Software Engineering Contributor and Technical Research Assistant**. The collaboration supported Google Earth Engine workflows, geospatial sampling, preparation of field-linked data, extraction of satellite features and integration of supplied machine learning model interfaces into the monitoring software. The academic research and thesis authorship belong to Onyango Fred Junior. Brian reports being acknowledged in the thesis as Brian Oloo, and the researcher has confirmed permission for public attribution.
+
+Thank you to Onyango for the research collaboration and to the open-source and satellite-data communities supporting the implementation.
+
+See the [academic background](docs/research-background.md) and [contributions and attribution](docs/contributions-and-attribution.md) for evidence and the respective research and software roles.
+
+## Research-to-deployment workflow
+
+Historical work explored eight forest boundary assets, field-coordinate and date matching, Sentinel-2 extraction over 2020–2024, 10 m sampling, buffers, neighboring pixels and additional environmental predictors. The application follows the original prototype brief's six selectable regions (Eastern Mau, Southern Mau, Western Mau, Maasai Mau, South West Mau and Transmara), plus the whole complex. The [historical research timeline and architecture](docs/research-history.md) reconciles the available boundary evidence and documents the recovered workflows, technical challenges and unresolved methodological details.
+
+The maintained live workflow derives seven Sentinel-2 vegetation indices and scores both periods with a supplied XGBoost model on paired usable pixels. The numeric outputs are modeled carbon density comparisons in tonnes of carbon per hectare. A separately fitted Random Forest surrogate provides an approximate spatial change overlay.
+
+The public demo uses deterministic synthetic data to demonstrate the monitoring, warning and reporting workflow. The image below is a screenshot of the running synthetic demo.
 
 ![Actual dashboard from the synthetic demo](assets/synthetic-dashboard.png)
 
@@ -26,7 +44,7 @@ flowchart LR
   X --> O
 ```
 
-See the [monitoring methodology](docs/monitoring.md) and [feature contract](docs/feature-contract.md) for formulas, assumptions, spatial coverage, and interpretation limits.
+See the [monitoring methodology](docs/monitoring.md) and [feature contract](docs/feature-contract.md) for formulas, spatial coverage and comparison safeguards.
 
 ## Run the demo
 
@@ -56,14 +74,23 @@ Open <http://localhost:5173>. The API reference is at <http://localhost:8000/doc
 | `backend/app/` | FastAPI endpoints, bounded monitoring jobs, Earth Engine processing, XGBoost integration, and export generation |
 | `frontend/` | React, JavaScript, Vite, Tailwind CSS, and Leaflet |
 | `backend/tests/`, `.github/workflows/` | Synthetic and mocked backend checks and frontend build verification |
-| `docs/`, `data/` | Software documentation, feature contract, and a synthetic data schema |
+| `docs/`, `data/` | Research history, academic attribution, scientific methodology, software documentation, and a synthetic data schema |
+| `assets/` | Project banner and actual synthetic-dashboard screenshot |
 
 ### Tests
 
 Run `python -m pip install -r requirements-dev.txt` and `python -m pytest -q` from `backend/`. Run `corepack pnpm build` from `frontend/`.
 
-## Interpretation and licensing
+## Scientific interpretation and project status
 
-The software supports exploratory monitoring. Confirm comparison quality and corroborate potential declines before using them in operational decisions. A change between modeled density estimates does not establish a sequestration rate or a verified emissions outcome. The overlay is a display approximation.
+The software supports exploratory monitoring. Confirm comparison quality and corroborate potential declines through field verification before operational decisions. Differences between remotely modeled densities carry uncertainty and require independent validation before interpretation as carbon stock changes or sequestration rates. The default warning thresholds are illustrative and configurable.
 
-Live inference requires separately authorized geometries, credentials, model artifacts, and confirmed training parity. The [MIT license](LICENSE) applies to the software. Input data and supplied models retain their own licensing and access terms.
+The [scientific methodology and data provenance](docs/scientific-methodology.md) explain the biomass and carbon conversion assumptions, units, the distinction between measured plots, generated observations, historical modeled carbon references, predictors and model outputs, and limits of the current scientific evidence. The [feature contract](docs/feature-contract.md) records the deployed formulas and an unresolved historical red-edge discrepancy.
+
+The public software and synthetic demonstration are implemented. Authorized live monitoring requires validated geometry coverage, the approved model and matching preprocessing. Further scientific development is tracked in the [research and deployment roadmap](docs/roadmap.md).
+
+## Academic attribution and intellectual property
+
+The [MIT license](LICENSE) covers the released software. The underlying MSc research, unpublished measurements, trained model artifacts and third-party source data have separate ownership and usage terms. The researcher has authorized public acknowledgment of the collaboration. Release and use of restricted research materials require separately established rights.
+
+Cite the repository and its exact revision when referencing the software. Formal academic citation details and final methodology require review with the thesis author. See the [attribution and intellectual property record](docs/contributions-and-attribution.md).

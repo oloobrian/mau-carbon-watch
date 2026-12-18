@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Illustrative satellite feature observation",
+  "type": "object",
+  "required": ["sample_id", "source_type", "observation_date", "NDVI", "EVI", "SAVI", "NDMI", "NBR", "CIre", "RENDVI"],
+  "additionalProperties": false,
+  "properties": {
+    "sample_id": {"type": "string"},
+    "source_type": {"enum": ["synthetic", "generated", "field_linked"]},
+    "observation_date": {"type": "string", "format": "date"},
+    "NDVI": {"type": ["number", "null"]},
+    "EVI": {"type": ["number", "null"]},
+    "SAVI": {"type": ["number", "null"]},
+    "NDMI": {"type": ["number", "null"]},
+    "NBR": {"type": ["number", "null"]},
+    "CIre": {"type": ["number", "null"]},
+    "RENDVI": {"type": ["number", "null"]}
+  }
+}

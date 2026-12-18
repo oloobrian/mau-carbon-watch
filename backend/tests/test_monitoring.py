@@ -1,5 +1,7 @@
 from datetime import date, timedelta
 from io import BytesIO
+import json
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -98,3 +100,12 @@ def test_admin_disabled(client):
         "stable_band_pct": 2, "moderate_loss_pct": 5, "severe_loss_pct": 15,
         "actions": {name: "Review the evidence." for name in ("green", "yellow", "orange", "red")},
     }).status_code == 403
+
+def test_shared_synthetic_fixture_matches_backend(client):
+    fixture_path = Path(__file__).resolve().parents[2] / "data" / "samples" / "synthetic-comparisons.json"
+    fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+    for case in fixture["cases"]:
+        job_id = client.post("/api/monitor", json=case["request"]).json()["id"]
+        result = client.get(f"/api/jobs/{job_id}").json()["result"]
+        for key, value in case["expected"].items():
+            assert result[key] == value

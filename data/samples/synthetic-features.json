@@ -1,0 +1,5 @@
+[
+  {"sample_id":"synthetic-001","source_type":"synthetic","observation_date":"2024-03-01","NDVI":0.5,"EVI":0.42,"SAVI":0.35,"NDMI":0.2,"NBR":0.3,"CIre":1.2,"RENDVI":0.1},
+  {"sample_id":"synthetic-002","source_type":"synthetic","observation_date":"2024-03-01","NDVI":0.6,"EVI":0.48,"SAVI":0.4,"NDMI":0.25,"NBR":0.33,"CIre":1.5,"RENDVI":0.12},
+  {"sample_id":"synthetic-003","source_type":"synthetic","observation_date":"2024-04-01","NDVI":null,"EVI":null,"SAVI":null,"NDMI":null,"NBR":null,"CIre":null,"RENDVI":null}
+]

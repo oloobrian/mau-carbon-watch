@@ -44,7 +44,7 @@ flowchart LR
   X --> O
 ```
 
-See the [monitoring methodology](docs/monitoring.md) and [feature contract](docs/feature-contract.md) for formulas, spatial coverage and comparison safeguards.
+See the [monitoring methodology](docs/monitoring.md), [feature contract](docs/feature-contract.md) and [scientific validation findings](docs/scientific-validation.md) for formulas, spatial coverage and comparison safeguards. The [research reproducibility framework](research/README.md) provides sanitized examples and validation procedures.
 
 ## Run the demo
 
@@ -76,6 +76,7 @@ Open <http://localhost:5173>. The API reference is at <http://localhost:8000/doc
 | `backend/tests/`, `.github/workflows/` | Synthetic and mocked backend checks and frontend build verification |
 | `docs/`, `data/` | Research history, academic attribution, scientific methodology, software documentation, and a synthetic data schema |
 | `assets/` | Project banner and actual synthetic-dashboard screenshot |
+| `research/` | Illustrative Earth Engine workflow, model contract checker and evaluation template |
 
 ### Tests
 
